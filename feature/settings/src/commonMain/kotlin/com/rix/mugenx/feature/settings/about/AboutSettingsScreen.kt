@@ -54,7 +54,7 @@ fun AboutSettingsScreen(
                 ) {
                     Text(appName, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = stringResource(Res.string.settings_about_version, config.currentVersionName, config.currentVersionCode),
+                        text = stringResource(Res.string.settings_about_version, config.currentVersionName),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

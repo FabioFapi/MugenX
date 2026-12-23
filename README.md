@@ -93,3 +93,9 @@ MyAnimeList. That file is never committed.
 
 Every version has its own [release](https://github.com/FabioFapi/MugenX/releases) with notes and
 packages; the notes of all of them are in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+MugenX is free software under the [GNU General Public License v3.0](LICENSE): you can use, study,
+change and share it, and what you distribute must stay under the same license, with its source code.
+It comes with no warranty.

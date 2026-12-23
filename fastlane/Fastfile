@@ -1,10 +1,10 @@
 # MugenX build and release. Run from the repository root:
 #
 #   bundle exec fastlane local                   on this machine: Android and Linux
-#   bundle exec fastlane ci                      on GitHub Actions: Windows and macOS
-#   bundle exec fastlane release                 both of the above
+#   bundle exec fastlane ci                      every platform on GitHub Actions
+#   bundle exec fastlane release                 both: Android and Linux here, Windows and macOS on GitHub
 #   bundle exec fastlane local platforms:android
-#   bundle exec fastlane ci platforms:android,linux,windows,macos     everything on GitHub
+#   bundle exec fastlane ci platforms:windows,macos
 #   bundle exec fastlane status                  what the release of this version contains
 #   bundle exec fastlane publish                 makes it public: from here the app offers it
 #
@@ -14,10 +14,11 @@
 #   wait:true         wait for the GitHub run and print its result
 #
 # One release per version (tag v<versionName>), handled by scripts/release/release.sh: it stays a
-# draft while local and ci add their packages, in any order, and "publish" is a separate step. Windows and macOS start
-# the "Build" workflow (.github/workflows/build.yml) on the current commit, which must be pushed.
-# A platform left out keeps its last published package. Before a new version raise
-# mugenx.versionCode/versionName in gradle.properties and add its section to CHANGELOG.md.
+# draft while local and ci add their packages, in any order, and "publish" is a separate step. ci
+# starts the "Build" workflow (.github/workflows/build.yml) on the current commit, which must be
+# pushed; for Android it needs the SIGNING_* secrets. A platform left out keeps its last published
+# package. Before a new version raise mugenx.versionCode/versionName in gradle.properties and add
+# its section to CHANGELOG.md.
 #
 # Needs: gh logged in (gh auth login), jq; for android the signing keys in local.properties
 # (mugenx.keystoreProperties).
@@ -168,12 +169,12 @@ lane :local do |options|
   build(platforms_from(options, LOCAL_PLATFORMS, LOCAL_PLATFORMS), [], options)
 end
 
-desc "Compila su GitHub Actions: windows,macos (platforms: accetta anche android,linux)"
+desc "Compila su GitHub Actions: tutte le piattaforme (platforms: per sceglierne alcune)"
 lane :ci do |options|
-  build([], platforms_from(options, ALL_PLATFORMS, CI_PLATFORMS), options)
+  build([], platforms_from(options, ALL_PLATFORMS, ALL_PLATFORMS), options)
 end
 
-desc "Tutte e due: local per android,linux e ci per windows,macos"
+desc "Tutte e due: android,linux su questo PC e windows,macos su GitHub"
 lane :release do |options|
   platforms = platforms_from(options, ALL_PLATFORMS, ALL_PLATFORMS)
   build(platforms & LOCAL_PLATFORMS, platforms & CI_PLATFORMS, options)

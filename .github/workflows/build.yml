@@ -6,19 +6,19 @@ on:
       windows:
         description: "Windows (.msi + .exe)"
         type: boolean
-        default: false
+        default: true
       macos:
         description: "macOS (.dmg)"
         type: boolean
-        default: false
+        default: true
       linux:
-        description: "Linux (AppImage), altrimenti in locale con fastlane"
+        description: "Linux (AppImage)"
         type: boolean
-        default: false
+        default: true
       android:
-        description: "Android (APK firmato), altrimenti in locale con fastlane"
+        description: "Android (APK firmato)"
         type: boolean
-        default: false
+        default: true
       upload:
         description: "Aggiungi i pacchetti alla bozza della release di questa versione"
         type: boolean

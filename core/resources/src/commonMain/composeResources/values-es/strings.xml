@@ -1085,7 +1085,7 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_about_summary">Versión, aviso legal</string>
     <string name="settings_about_info">Información</string>
-    <string name="settings_about_version">Versión %1$s (%2$d)</string>
+    <string name="settings_about_version">Versión %1$s</string>
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_summary">Red, DNS, cookies, batería, registro</string>
     <string name="settings_applies_after_restart">Se aplica la próxima vez que se inicie la app</string>

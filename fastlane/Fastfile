@@ -139,8 +139,11 @@ def run_ci(platforms, options)
   branch = ensure_pushed!
   args = ["gh", "workflow", "run", WORKFLOW, "-R", repository, "--ref", branch, "-f", "upload=#{flag(options, :upload, true)}"]
   ALL_PLATFORMS.each { |p| args += ["-f", "#{p}=#{platforms.include?(p)}"] }
-  sh(*args)
+  run_id = sh(*args)[%r{/actions/runs/(\d+)}, 1]
   UI.success("Build #{platforms.join(', ')} #{version} avviata su GitHub (gh run list --workflow #{WORKFLOW})")
+  return unless flag(options, :wait, false)
+  UI.user_error!("GitHub non ha indicato il numero della build: seguila dalla pagina Actions") unless run_id
+  sh("gh", "run", "watch", run_id, "-R", repository, "--exit-status")
 end
 
 def build(local, ci, options)
@@ -154,14 +157,6 @@ def build(local, ci, options)
   end
   run_local(local, options) unless local.empty?
   run_ci(ci, options) unless ci.empty?
-  run_ci_wait if !ci.empty? && flag(options, :wait, false)
-end
-
-def run_ci_wait
-  branch = sh("git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD", log: false).strip
-  run_id = sh("gh", "run", "list", "-R", repository, "--workflow", WORKFLOW, "--branch", branch, "--event", "workflow_dispatch",
-              "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId", log: false).strip
-  sh("gh", "run", "watch", run_id, "-R", repository, "--exit-status")
 end
 
 desc "Compila su questo PC: android,linux (platforms: per sceglierne una)"

@@ -1,0 +1,86 @@
+# Flatpak of the desktop app: the jpackage release folder (ProGuard jars + bundled Java runtime,
+# the same one as the .tar.gz) with libmpv built for the sandbox (libass, libplacebo, mpv on the
+# runtime's ffmpeg; the codecs-extra extension of the runtime adds the patented codecs).
+# Build: packaging/flatpak/build.sh (see onlyDev/BUILD_AND_RELEASE.md).
+id: com.rix.mugenx
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: mugenx
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=xdg-download
+  - --filesystem=xdg-documents
+  - --filesystem=xdg-videos
+  - --talk-name=org.freedesktop.Flatpak
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.la'
+  - '*.a'
+
+modules:
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
+        sha256: 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=enabled
+      - -Dopengl=enabled
+      - -Ddemos=false
+      - -Dtests=false
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dmanpage-build=disabled
+      - -Dhtml-build=disabled
+      - -Dpdf-build=disabled
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
+  - name: mugenx
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/mugenx
+      - tar -xzf MugenX-linux-x64.tar.gz -C /app/mugenx --strip-components=1
+      - install -Dm755 mugenx.sh /app/bin/mugenx
+      - install -Dm644 com.rix.mugenx.desktop /app/share/applications/com.rix.mugenx.desktop
+      - install -Dm644 com.rix.mugenx.metainfo.xml /app/share/metainfo/com.rix.mugenx.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/com.rix.mugenx.png
+    sources:
+      - type: file
+        path: ../../desktopApp/build/compose/binaries/main-release/tar/MugenX-linux-x64.tar.gz
+      - type: file
+        path: mugenx.sh
+      - type: file
+        path: com.rix.mugenx.desktop
+      - type: file
+        path: com.rix.mugenx.metainfo.xml
+      - type: file
+        path: ../../desktopApp/icons/icon.png

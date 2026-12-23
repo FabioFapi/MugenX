@@ -1,0 +1,95 @@
+# MugenX
+
+A multiplatform media app for **Android** (phones, tablets, TV) and **desktop** (Linux, Windows,
+macOS). It aggregates content from extensible sources, plays it with a full-featured player and
+keeps your library in one place, built in Kotlin with Compose Multiplatform and Material 3
+Expressive.
+
+**MugenX ships no scraper providers.** The bundled example source uses a legitimate
+public API (archive.org); everything else comes from plugins you choose to install. Descriptions,
+cast and episode details of every title come from TMDB; covers are the provider's own, with
+TMDB's as the fallback for a title that has none. See the legal notes
+in *Settings › About › Legal notes*.
+
+## What it does
+
+| Area | In short | Guide |
+| --- | --- | --- |
+| **Extensions** | Add repositories, install provider plugins, keep them updated, turn sources on or off and set their options | [docs/EXTENSIONS.md](docs/EXTENSIONS.md) |
+| **Player** | Gestures, sources and quality, subtitles, skip intro, auto-play, PiP and Cast, mini player | [docs/PLAYER.md](docs/PLAYER.md) |
+| **Library** | Saved titles and categories, new-episode updates, downloads, history and stats (in Settings), AniList and MyAnimeList, backups | [docs/LIBRARY.md](docs/LIBRARY.md) |
+| **Watch together** | Rooms to watch in sync with friends, through a free Cloudflare Worker you host | [docs/WATCH_TOGETHER.md](docs/WATCH_TOGETHER.md) |
+| **Cloud sync** | Library, progress, settings and plugins in sync across devices, through your own Supabase project | [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) |
+
+Also included:
+
+- **Home** with a featured banner, *Continue watching* and the sections of the selected source.
+- **Search** across every enabled source at once, with suggestions, recent searches, voice search
+  (Android) and filters by source and content type.
+- **Release calendar** with the week's episodes, airing times and countdowns.
+- **Title details**: plot, cast, score, recommendations, seasons and episodes with watched state,
+  dubbed/original versions, and *Migrate to another provider* when a source stops working.
+- **Personalization**: dynamic color, theme color, dark mode and pure black (OLED), grid or rows,
+  poster size; English, Italian, German, Spanish and French; DNS over HTTPS.
+- **Profiles**: everyone at home gets their own library, progress and history, with or without
+  Cloud sync ([guide](docs/CLOUD_SYNC.md#profiles)).
+- **Keyboard shortcuts** on desktop, listed in *Settings › Keyboard shortcuts* (or press F1).
+- **App updates**: when a newer version is out, the app offers it at startup and in *Settings › App
+  updates*, shows what is new and installs it. The check can be turned off there. Android phones and
+  tablets can also share the installed app as an APK.
+- **App log viewer** in *Settings › Advanced*.
+
+## Your data stays yours
+
+There are no MugenX accounts and no shared servers. Library, progress and settings live on the
+device. The two online features, *Watch together* and *Cloud sync*, run on services **you** create
+on free plans (Cloudflare and Supabase), and both are optional.
+
+## Getting started
+
+1. **Install** the app from the [latest release](https://github.com/FabioFapi/MugenX/releases/latest):
+   the APK on Android, or the package for your OS on desktop (`.msi`/`.exe`
+   on Windows, `.dmg` on macOS, `.AppImage` on Linux). On Linux make the AppImage executable
+   (`chmod +x mugenx-linux-x86_64.AppImage`), keep it in a folder you can write to so that it can
+   update itself, and install `libmpv2` (or VLC) from your distribution to play videos. Windows and
+   macOS packages already include the player library.
+2. **Add sources**: *Settings › Extensions › Add repository*, paste a repository URL and install the
+   providers you want ([guide](docs/EXTENSIONS.md)).
+3. **Optional**:
+   - connect **AniList** or **MyAnimeList** in *Settings › Account*
+     ([guide](docs/LIBRARY.md#anilist-and-myanimelist));
+   - set up **Cloud sync** in *Settings › Account › Cloud sync* ([guide](docs/CLOUD_SYNC.md));
+   - set your **rooms server** in *Settings › Watch together* ([guide](docs/WATCH_TOGETHER.md));
+   - choose a folder for **automatic backups** in *Settings › Backup and restore*.
+
+The ⓘ button at the top of *Settings › Account* and *Settings › Watch together* opens the same
+setup guides inside the app.
+
+## Platforms
+
+| | Android | Desktop |
+| --- | --- | --- |
+| Player | Media3 ExoPlayer, Cast, picture-in-picture, media notification | libmpv (VLC as fallback), mini player across tabs |
+| Downloads | Progressive, HLS and DASH | Progressive files (mp4, mkv…) and HLS |
+| Background jobs | Run even with the app closed | Run while the app is open |
+| Input | Touch, D-pad on Android TV | Mouse and keyboard |
+
+## Build from source
+
+Requires JDK 17+ and the Android SDK.
+
+```bash
+./gradlew :androidApp:assembleDebug     # Android APK
+./gradlew :desktopApp:run               # run the desktop app
+./gradlew desktopTest :desktopApp:test  # tests
+```
+
+Two optional keys in `local.properties` turn on features in your own builds: a TMDB key
+(`tmdb.apiKey=…`) for descriptions, cast and episode details, and a MyAnimeList client ID
+(`mal.clientId=…`, an app without secret and with redirect URL `mugenx://myanimelist`) to connect
+MyAnimeList. That file is never committed.
+
+## Changelog
+
+Every version has its own [release](https://github.com/FabioFapi/MugenX/releases) with notes and
+packages; the notes of all of them are in [CHANGELOG.md](CHANGELOG.md).

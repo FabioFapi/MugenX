@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MugenX
+GenericName=Media aggregator
+GenericName[it]=Aggregatore di contenuti
+Comment=Browse, watch and track series, movies and anime from extensible providers
+Comment[it]=Cerca, guarda e segui serie, film e anime da provider estendibili
+Exec=mugenx
+Icon=com.rix.mugenx
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=anime;series;movies;streaming;player;
+StartupWMClass=com-rix-mugenx-desktop-MainKt

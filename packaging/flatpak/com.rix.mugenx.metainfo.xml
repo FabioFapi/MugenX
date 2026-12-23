@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rix.mugenx</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>MugenX</name>
+  <summary>Browse, watch and track series, movies and anime</summary>
+  <summary xml:lang="it">Cerca, guarda e segui serie, film e anime</summary>
+  <developer id="com.rix">
+    <name>MugenX</name>
+  </developer>
+  <description>
+    <p>
+      MugenX gathers content from extensible providers and plugins in one app: home sections,
+      search, details, calendar, library, downloads and a built-in player (libmpv).
+    </p>
+    <ul>
+      <li>Continue watching, history and statistics</li>
+      <li>AniList progress and AniSkip opening/ending skip</li>
+      <li>Watch together with friends and optional cloud sync</li>
+      <li>Full and automatic backups</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.rix.mugenx.desktop</launchable>
+  <url type="homepage">https://github.com/FabioFapi/MugenX</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-11-28"/>
+  </releases>
+</component>

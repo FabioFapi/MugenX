@@ -1,0 +1,29 @@
+*.iml
+.gradle/
+.idea/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+*.apk
+*.aab
+.DS_Store
+screenshots/
+/commandlocal.txt
+
+# Cloudflare wrangler local state
+.wrangler/
+
+# Developer-only docs (local)
+/onlyDev/
+
+# fastlane
+/fastlane/report.xml
+/fastlane/README.md
+/fastlane/test_output/
+/.bundle/
+/vendor/bundle/
+/.tokensave/
+/command_local

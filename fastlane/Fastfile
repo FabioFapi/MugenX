@@ -1,0 +1,196 @@
+# MugenX build and release. Run from the repository root:
+#
+#   bundle exec fastlane local                   on this machine: Android and Linux
+#   bundle exec fastlane ci                      on GitHub Actions: Windows and macOS
+#   bundle exec fastlane release                 both of the above
+#   bundle exec fastlane local platforms:android
+#   bundle exec fastlane ci platforms:android,linux,windows,macos     everything on GitHub
+#   bundle exec fastlane status                  what the release of this version contains
+#   bundle exec fastlane publish                 makes it public: from here the app offers it
+#
+# Options of local, ci and release:
+#   upload:false      only build (local packages stay in build/release, CI ones are artifacts)
+#   skip_tests:true   skip the JVM tests run before local builds
+#   wait:true         wait for the GitHub run and print its result
+#
+# One release per version (tag v<versionName>), handled by scripts/release/release.sh: it stays a
+# draft while local and ci add their packages, in any order, and "publish" is a separate step. Windows and macOS start
+# the "Build" workflow (.github/workflows/build.yml) on the current commit, which must be pushed.
+# A platform left out keeps its last published package. Before a new version raise
+# mugenx.versionCode/versionName in gradle.properties and add its section to CHANGELOG.md.
+#
+# Needs: gh logged in (gh auth login), jq; for android the signing keys in local.properties
+# (mugenx.keystoreProperties).
+
+LOCAL_PLATFORMS = %w[android linux].freeze
+CI_PLATFORMS = %w[windows macos].freeze
+ALL_PLATFORMS = (LOCAL_PLATFORMS + CI_PLATFORMS).freeze
+WORKFLOW = "build.yml".freeze
+
+def root
+  File.expand_path("..", __dir__)
+end
+
+def out_dir
+  File.join(root, "build", "release")
+end
+
+def flag(options, key, default)
+  value = options.fetch(key, default)
+  value == true || value.to_s == "true"
+end
+
+def platforms_from(options, allowed, default)
+  list = options[:platforms].to_s.split(",").map(&:strip).reject(&:empty?)
+  return default if list.empty?
+  unknown = list - allowed
+  UI.user_error!("Piattaforme non valide qui: #{unknown.join(', ')} (valide: #{allowed.join(', ')})") unless unknown.empty?
+  list
+end
+
+def local_property(name)
+  file = File.join(root, "local.properties")
+  return nil unless File.exist?(file)
+  values = {}
+  File.readlines(file).each do |line|
+    key, value = line.strip.split("=", 2)
+    values[key] = value.strip if key && value && !value.strip.empty?
+  end
+  values["mugenx.#{name}"] || values["composestream.#{name}"]
+end
+
+PERSONAL_DEFAULTS = %w[roomsUrl supabaseUrl supabaseKey].freeze
+
+def repository
+  props = File.read(File.join(root, "gradle.properties"))
+  props[%r{^mugenx\.updateUrl=https://github\.com/([^/]+/[^/]+)/releases/}, 1] ||
+    UI.user_error!("mugenx.updateUrl in gradle.properties non è una release di GitHub")
+end
+
+def release_script(*args)
+  sh({ "GH_REPO" => repository }, File.join(root, "scripts/release/release.sh"), *args)
+end
+
+def check_personal_defaults(publish)
+  set = PERSONAL_DEFAULTS.select { |name| local_property(name) }
+  return if set.empty?
+  message = "local.properties imposta #{set.join(', ')}: finirebbero nella build. Commentali prima di pubblicare."
+  publish ? UI.user_error!(message) : UI.important(message)
+end
+
+def version
+  props = File.read(File.join(root, "gradle.properties"))
+  code = props[/^mugenx\.versionCode=(\d+)/, 1]
+  name = props[/^mugenx\.versionName=(\S+)/, 1]
+  "#{name} (#{code})"
+end
+
+def check_tools(publish)
+  needed = %w[git]
+  needed += %w[gh jq] if publish
+  needed.each { |tool| UI.user_error!("Manca #{tool}") unless system("command -v #{tool} >/dev/null 2>&1") }
+  if publish && !system("gh auth status >/dev/null 2>&1")
+    UI.user_error!("gh non è autenticato: esegui gh auth login")
+  end
+end
+
+def ensure_pushed!
+  origin = sh("git", "-C", root, "remote", "get-url", "origin", log: false).strip
+  unless origin.sub(/\.git\z/, "").end_with?("github.com/#{repository}", "github.com:#{repository}")
+    UI.user_error!("origin è #{origin}, ma le release vanno in #{repository}: lancia fastlane dalla copia della repo giusta")
+  end
+  ensure_git_status_clean(show_uncommitted_changes: true)
+  branch = sh("git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD", log: false).strip
+  sh("git", "-C", root, "fetch", "--quiet", "origin", branch, log: false)
+  local = sh("git", "-C", root, "rev-parse", "HEAD", log: false).strip
+  remote = sh("git", "-C", root, "rev-parse", "origin/#{branch}", log: false).strip
+  UI.user_error!("Il commit #{local[0, 7]} non è su origin/#{branch}: fai push prima") unless local == remote
+  branch
+end
+
+def build_android
+  UI.user_error!("Manca mugenx.keystoreProperties in local.properties (firma dell'APK)") unless local_property("keystoreProperties")
+  UI.user_error!("Il file di mugenx.keystoreProperties non esiste") unless File.exist?(File.expand_path(local_property("keystoreProperties")))
+  gradle(project_dir: root, task: ":androidApp:assembleRelease", flags: "--console=plain")
+  FileUtils.mkdir_p(out_dir)
+  FileUtils.cp(File.join(root, "androidApp/build/outputs/apk/release/androidApp-release.apk"), File.join(out_dir, "mugenx.apk"))
+end
+
+def build_linux
+  sh(File.join(root, "scripts/release/build-linux-appimage.sh"))
+end
+
+def run_local(platforms, options)
+  upload = flag(options, :upload, true)
+  FileUtils.rm_rf(out_dir)
+  gradle(project_dir: root, task: "desktopTest", flags: "--console=plain") unless flag(options, :skip_tests, false)
+  build_android if platforms.include?("android")
+  build_linux if platforms.include?("linux")
+  if upload
+    release_script("add", out_dir)
+    UI.success("Nella bozza #{version}: #{platforms.join(', ')}")
+  else
+    UI.success("Pacchetti in #{out_dir}")
+  end
+end
+
+def run_ci(platforms, options)
+  branch = ensure_pushed!
+  args = ["gh", "workflow", "run", WORKFLOW, "-R", repository, "--ref", branch, "-f", "upload=#{flag(options, :upload, true)}"]
+  ALL_PLATFORMS.each { |p| args += ["-f", "#{p}=#{platforms.include?(p)}"] }
+  sh(*args)
+  UI.success("Build #{platforms.join(', ')} #{version} avviata su GitHub (gh run list --workflow #{WORKFLOW})")
+end
+
+def build(local, ci, options)
+  upload = flag(options, :upload, true)
+  UI.message("Versione #{version}: #{(local + ci).join(', ')}")
+  check_tools(upload || !ci.empty?)
+  check_personal_defaults(upload) unless local.empty?
+  if upload
+    ensure_pushed!
+    release_script("start")
+  end
+  run_local(local, options) unless local.empty?
+  run_ci(ci, options) unless ci.empty?
+  run_ci_wait if !ci.empty? && flag(options, :wait, false)
+end
+
+def run_ci_wait
+  branch = sh("git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD", log: false).strip
+  run_id = sh("gh", "run", "list", "-R", repository, "--workflow", WORKFLOW, "--branch", branch, "--event", "workflow_dispatch",
+              "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId", log: false).strip
+  sh("gh", "run", "watch", run_id, "-R", repository, "--exit-status")
+end
+
+desc "Compila su questo PC: android,linux (platforms: per sceglierne una)"
+lane :local do |options|
+  build(platforms_from(options, LOCAL_PLATFORMS, LOCAL_PLATFORMS), [], options)
+end
+
+desc "Compila su GitHub Actions: windows,macos (platforms: accetta anche android,linux)"
+lane :ci do |options|
+  build([], platforms_from(options, ALL_PLATFORMS, CI_PLATFORMS), options)
+end
+
+desc "Tutte e due: local per android,linux e ci per windows,macos"
+lane :release do |options|
+  platforms = platforms_from(options, ALL_PLATFORMS, ALL_PLATFORMS)
+  build(platforms & LOCAL_PLATFORMS, platforms & CI_PLATFORMS, options)
+end
+
+desc "Contenuto della release di questa versione"
+lane :status do
+  check_tools(true)
+  release_script("status")
+end
+
+desc "Rende pubblica la release di questa versione (yes:true per non chiedere conferma)"
+lane :publish do |options|
+  check_tools(true)
+  release_script("status")
+  unless flag(options, :yes, false) || UI.confirm("Pubblicare #{version} in #{repository}? L'app la proporrà a tutti")
+    UI.user_error!("Annullato")
+  end
+  release_script("publish")
+end

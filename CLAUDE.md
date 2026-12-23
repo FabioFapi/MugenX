@@ -25,3 +25,4 @@ Where it differs from the skill, this wins:
 - User-visible text comes from `core/resources`, in all five languages (en, it, de, es, fr).
 - One documentation block per file, no other comments. No keys, personal data or names of other apps and sources in tracked files.
 - User guides are in `docs/`: update them with the feature.
+- Every release updates `CHANGELOG.md`: a `## <versionName>` section at the top, in English, plain text and `- ` lists only (the app shows it as it is), with every change users can notice since the last release. Commit it before starting the build: the release reads it from the commit it was started on.

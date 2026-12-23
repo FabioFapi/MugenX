@@ -89,6 +89,18 @@ Two optional keys in `local.properties` turn on features in your own builds: a T
 (`mal.clientId=…`, an app without secret and with redirect URL `mugenx://myanimelist`) to connect
 MyAnimeList. That file is never committed.
 
+## Create a provider
+
+Anyone can write a provider for MugenX. [MugenX-SampleProvider](https://github.com/FabioFapi/MugenX-SampleProvider) is a complete, working one to
+read, run and copy: it uses every part of the provider API and comes with tests and a workflow that
+publishes the plugin for Android and desktop. Its
+[step-by-step guide](https://github.com/FabioFapi/MugenX-SampleProvider/blob/main/docs/CREATE_A_PROVIDER.md) goes from a provider that plays one
+video to a published one. To try it in the app, add this repository in *Settings › Extensions*:
+
+```
+https://raw.githubusercontent.com/FabioFapi/MugenX-SampleProvider/builds/repo.json
+```
+
 ## Changelog
 
 Every version has its own [release](https://github.com/FabioFapi/MugenX/releases) with notes and

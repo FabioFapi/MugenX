@@ -20,6 +20,7 @@ a TMDB key (builds made from source without `tmdb.apiKey`) the providers' data i
 - [Manage providers](#manage-providers)
 - [Compatibility](#compatibility)
 - [Safety](#safety)
+- [Create your own provider](#create-your-own-provider)
 
 ## Add a repository
 
@@ -128,3 +129,9 @@ confirmation before every installation.
 
 Which providers you install, and what content you access through them, is your responsibility: see
 *Settings › About › Legal notes*.
+
+## Create your own provider
+
+[MugenX-SampleProvider](https://github.com/FabioFapi/MugenX-SampleProvider) is a working provider to copy, with a
+[step-by-step guide](https://github.com/FabioFapi/MugenX-SampleProvider/blob/main/docs/CREATE_A_PROVIDER.md) from the first
+lines to publishing it.

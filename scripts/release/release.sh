@@ -17,6 +17,9 @@
 # the release that has its last package. A published package never changes: a fix is a new version.
 # Platforms can still be added to a published release, running "add" and "publish" again.
 #
+# Works with bash 3.2, the one of the macOS runners: no associative arrays. Any error ends with a
+# non-zero code, so the workflow never reports a package that was not uploaded.
+#
 # Needs: gh (logged in, or GH_TOKEN) and jq. Env: GH_REPO (default: the repository in
 # mugenx.updateUrl).
 set -euo pipefail
@@ -24,7 +27,14 @@ set -euo pipefail
 command=${1:-}
 root=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+finished=false
+cleanup() {
+    local code=$?
+    rm -rf "$work"
+    if [ "$finished" = false ] && [ "$code" -eq 0 ]; then code=1; fi
+    exit "$code"
+}
+trap cleanup EXIT
 
 fail() { echo "$*" >&2; exit 1; }
 prop() { grep "^mugenx.$1=" "$2" | cut -d= -f2- | tr -d '[:space:]'; }
@@ -36,20 +46,28 @@ name=$(prop versionName "$root/gradle.properties")
 tag="v$name"
 
 keys=(android windows-msi windows-exe macos-dmg linux-appimage)
-declare -A files=(
-    [android]=mugenx.apk
-    [windows-msi]=mugenx-windows.msi
-    [windows-exe]=mugenx-windows.exe
-    [macos-dmg]=mugenx-macos.dmg
-    [linux-appimage]=mugenx-linux-x86_64.AppImage
-)
-declare -A labels=(
-    [android]="Android (telefono, tablet, TV)"
-    [windows-msi]="Windows"
-    [windows-exe]="Windows (installer .exe)"
-    [macos-dmg]="macOS"
-    [linux-appimage]="Linux"
-)
+
+file_of() {
+    case "$1" in
+        android) echo mugenx.apk ;;
+        windows-msi) echo mugenx-windows.msi ;;
+        windows-exe) echo mugenx-windows.exe ;;
+        macos-dmg) echo mugenx-macos.dmg ;;
+        linux-appimage) echo mugenx-linux-x86_64.AppImage ;;
+        *) fail "Pacchetto sconosciuto: $1" ;;
+    esac
+}
+
+label_of() {
+    case "$1" in
+        android) echo "Android (telefono, tablet, TV)" ;;
+        windows-msi) echo "Windows" ;;
+        windows-exe) echo "Windows (installer .exe)" ;;
+        macos-dmg) echo "macOS" ;;
+        linux-appimage) echo "Linux" ;;
+        *) fail "Pacchetto sconosciuto: $1" ;;
+    esac
+}
 
 changelog() {
     awk -v v="$name" '/^## /{on = ($2 == v)} on && !/^## /' "$1" | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}'
@@ -85,7 +103,7 @@ add() {
     [ "$target" = "$(git -C "$root" rev-parse HEAD)" ] ||
         fail "La release $tag è del commit ${target:0:7}, non di quello attuale. Se è ancora una bozza eliminala (gh release delete $tag -R $GH_REPO) e ricomincia, altrimenti alza la versione"
     for key in "${keys[@]}"; do
-        file=${files[$key]}
+        file=$(file_of "$key")
         [ -f "$dir/$file" ] || continue
         if [ "$(jq -r .isDraft "$work/release.json")" = false ] && has_asset "$file"; then
             fail "$file è già pubblicato in $tag: alza la versione"
@@ -101,7 +119,7 @@ status() {
     load || fail "La release $tag non esiste in $GH_REPO"
     jq -r --arg tag "$tag" '"\($tag) \(if .isDraft then "(bozza)" else "(pubblica)" end), commit \(.targetCommitish[:7])"' "$work/release.json"
     for key in "${keys[@]}"; do
-        if has_asset "${files[$key]}"; then echo "  [x] ${labels[$key]}"; else echo "  [ ] ${labels[$key]}"; fi
+        if has_asset "$(file_of "$key")"; then echo "  [x] $(label_of "$key")"; else echo "  [ ] $(label_of "$key")"; fi
     done
 }
 
@@ -125,7 +143,7 @@ publish() {
         "$work/previous.json" > "$work/version.json"
 
     for key in "${keys[@]}"; do
-        file=${files[$key]}
+        file=$(file_of "$key")
         has_asset "$file" || continue
         asset=$(jq -c --arg n "$file" '.assets[] | select(.name == $n)' "$work/release.json")
         jq -e '.state == "uploaded" and (.digest // "" | startswith("sha256:"))' <<<"$asset" >/dev/null ||
@@ -147,7 +165,7 @@ publish() {
         asset=$(jq -r --arg k "$key" --arg tag "$tag" --arg base "$base" \
             '.packages[$k] // empty | "[\(.file)](\($base)/\(.tag)/\(.file))" + (if .tag == $tag then "" else " (ancora \(.versionName))" end)' \
             "$work/version.json")
-        [ -z "$asset" ] || body+="| ${labels[$key]} | $asset |"$'\n'
+        [ -z "$asset" ] || body+="| $(label_of "$key") | $asset |"$'\n'
     done
     printf '%s' "$body" > "$work/notes.md"
 
@@ -164,3 +182,4 @@ case "$command" in
     publish) publish ;;
     *) fail "uso: release.sh start | add <cartella> | status | publish" ;;
 esac
+finished=true

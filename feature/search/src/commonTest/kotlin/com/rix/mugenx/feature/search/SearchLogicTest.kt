@@ -4,6 +4,8 @@ import com.rix.mugenx.core.data.ProviderSearchResult
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.model.PagedResult
+import com.rix.mugenx.core.model.PersonRole
+import com.rix.mugenx.core.model.Person
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -138,5 +140,35 @@ class SearchLogicTest {
         assertTrue(state.gridItems.isEmpty())
         assertTrue(state.showEmpty)
         assertEquals(listOf(MediaType.MOVIE, MediaType.TV_SHOW, MediaType.ANIME), state.availableTypes)
+    }
+
+    private val director = Person("Ada Rossi", role = PersonRole.DIRECTING)
+
+    @Test
+    fun `people come after the results only when a title has the searched name`() {
+        val found = submitted().withPeople(listOf(director))
+        assertTrue(found.peopleFirst)
+        val named = submitted().copy(providers = listOf(loaded("a", listOf(item("a", "1", "Abc")))))
+        assertFalse(named.withPeople(listOf(director)).peopleFirst)
+        assertFalse(submitted().withPeople(emptyList()).peopleFirst)
+    }
+
+    @Test
+    fun `the results wait for the people of the search`() {
+        val ready = submitted().copy(providers = listOf(loaded("a", listOf(item("a", "1", "Abc")))), peopleLoading = true)
+        assertTrue(ready.untilPeople().hasAnyItem)
+        val waiting = ready.copy(peopleAwaited = true).untilPeople()
+        assertTrue(waiting.showSkeleton)
+        assertEquals(listOf("a"), waiting.providers.map { it.providerId })
+        assertTrue(ready.copy(peopleAwaited = true).withPeople(emptyList()).untilPeople().hasAnyItem)
+    }
+
+    @Test
+    fun `an empty search waits for people and shows them instead of the message`() {
+        val empty = submitted().copy(providers = listOf(loaded("a", emptyList())))
+        assertTrue(empty.showEmpty)
+        assertFalse(empty.copy(peopleLoading = true).showEmpty)
+        assertFalse(empty.copy(people = listOf(director)).showEmpty)
+        assertTrue(empty.copy(people = listOf(director)).typing("x").people.isEmpty())
     }
 }

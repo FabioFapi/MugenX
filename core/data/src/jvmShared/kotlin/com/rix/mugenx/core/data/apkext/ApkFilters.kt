@@ -97,7 +97,9 @@ internal fun AnimeFilterList.toHomeShelves(maxGenres: Int = MAX_GENRE_SHELVES): 
     fun shelf(label: String, filterId: String, optionId: String) =
         FilterShelf(label, mapOf(filterId to setOf(optionId)) + listOfNotNull(ordering).filter { it.first != filterId }.toMap().mapValues { setOf(it.value) })
 
-    val genreFilter = filters.filter { it.multiSelect && it.options.size >= MIN_GENRE_OPTIONS }.maxByOrNull { it.options.size }
+    val genreFilter = filters
+        .filter { !isSort(it.id) && it.options.size >= MIN_GENRE_OPTIONS }
+        .maxWithOrNull(compareBy({ filter -> filter.options.count { normalized(it.label) in GENRE_RANK } }, { it.multiSelect }, { it.options.size }))
     val genres = genreFilter?.options
         ?.mapNotNull { option -> GENRE_RANK[normalized(option.label)]?.let { rank -> rank to option } }
         ?.sortedBy { it.first }
@@ -145,7 +147,7 @@ private fun popularOrdering(filters: List<com.rix.mugenx.core.providerapi.Search
 
 private fun normalized(label: String) = label.trim().lowercase()
 
-internal const val MAX_GENRE_SHELVES = 3
+internal const val MAX_GENRE_SHELVES = 6
 
 private const val MIN_GENRE_OPTIONS = 8
 
@@ -157,6 +159,11 @@ private val GENRE_FAMILIES: List<Set<String>> = listOf(
     setOf("adventure", "avventura", "aventura", "aventure", "abenteuer"),
     setOf("drama", "dramma", "drame"),
     setOf("sci-fi", "scifi", "sci fi", "science fiction", "science-fiction", "fantascienza", "ciencia ficción", "ciencia ficcion", "ficção científica", "ficcao cientifica"),
+    setOf("horror", "orrore", "terror", "horreur", "épouvante"),
+    setOf("mystery", "mistero", "misterio", "mistério", "mystère", "mystere", "mysterie"),
+    setOf("slice of life", "vita quotidiana", "recuentos de la vida", "tranche de vie", "alltagsleben"),
+    setOf("supernatural", "soprannaturale", "sobrenatural", "surnaturel", "übernatürlich"),
+    setOf("sports", "sport", "deportes", "esportes"),
 )
 
 private val GENRE_RANK: Map<String, Int> =

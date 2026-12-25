@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import kotlinx.coroutines.delay
 /**
  * The small always-on-top window that keeps a playing video in view when the user goes to another
  * workspace (see [PictureInPictureState]); the "Picture-in-picture" player setting turns it off.
+ * On Linux it is resizable for the window manager too, which may take the drags on its border.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -59,14 +61,19 @@ internal fun ApplicationScope.PictureInPictureWindow(
     val bounds = remember { LastBounds() }
     val enabled = preferences.pictureInPicture
     val hasVideo = nowPlaying != null
+    val pausesApp = visible && hiddenWindowsBlockDrawing
 
     LaunchedEffect(appWindow, enabled, hasVideo, player) {
         val window = appWindow ?: return@LaunchedEffect
         do {
             val onCurrent = if (appWindowShown()) workspaces.isOnCurrent(window) else true
             visible = state.update(enabled, hasVideo, player.playWhenReady.value, onCurrent)
-            delay(WORKSPACE_POLL_MS)
+            delay(if (visible && hiddenWindowsBlockDrawing) RETURN_POLL_MS else WORKSPACE_POLL_MS)
         } while (enabled && hasVideo)
+    }
+    DisposableEffect(pausesApp, appWindow) {
+        val resume = if (pausesApp && appWindow != null) pauseDrawing(appWindow) else null
+        onDispose { resume?.invoke() }
     }
     if (!visible) return
 
@@ -124,7 +131,7 @@ internal fun createPictureInPictureWindow(bounds: Rectangle): ComposeWindow = Co
     title = PIP_TITLE
     isUndecorated = true
     isAlwaysOnTop = true
-    isResizable = false
+    isResizable = isX11Desktop()
     focusableWindowState = false
     defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
     minimumSize = PipMinimumSize
@@ -162,3 +169,4 @@ private val PipMinimumSize = Dimension(240, 135)
 private const val PIP_TITLE = "Picture-in-Picture"
 private const val PIP_MARGIN = 16
 private const val WORKSPACE_POLL_MS = 500L
+private const val RETURN_POLL_MS = 100L

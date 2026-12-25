@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search
 
+import com.rix.mugenx.core.model.Person
 import androidx.compose.runtime.Immutable
 import com.rix.mugenx.core.data.SearchableProvider
 import com.rix.mugenx.core.model.MediaItem
@@ -102,6 +103,10 @@ data class SearchUiState(
     val pendingClear: ClearTarget? = null,
     val settings: SearchSettings = SearchSettings(),
     val refocusTick: Int = 0,
+    val people: List<Person> = emptyList(),
+    val peopleLoading: Boolean = false,
+    val peopleAwaited: Boolean = false,
+    val peopleFirst: Boolean = false,
 ) {
     val stage: SearchStage
         get() = when {
@@ -140,13 +145,13 @@ data class SearchUiState(
     val hasAnyItem: Boolean get() = gridItems.isNotEmpty()
 
     val everyProviderFailed: Boolean
-        get() = !fetching && providers.isNotEmpty() && providers.all { it.status is ProviderStatus.Failed }
+        get() = !fetching && people.isEmpty() && providers.isNotEmpty() && providers.all { it.status is ProviderStatus.Failed }
 
     val showSkeleton: Boolean
-        get() = fetching && !hasAnyItem
+        get() = (fetching || peopleLoading) && !hasAnyItem && people.isEmpty()
 
     val showEmpty: Boolean
-        get() = run != null && !fetching && !everyProviderFailed && !hasAnyItem && providers.isNotEmpty()
+        get() = run != null && !fetching && !peopleLoading && people.isEmpty() && !everyProviderFailed && !hasAnyItem && providers.isNotEmpty()
 
     val showNoProviders: Boolean
         get() = run != null && !fetching && providers.isEmpty()

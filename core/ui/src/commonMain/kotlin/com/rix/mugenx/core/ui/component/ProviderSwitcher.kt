@@ -14,6 +14,8 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -29,7 +31,8 @@ import com.rix.mugenx.core.ui.modifier.shimmer
  * Source picker shared by Home, the Calendar and the catalog (one setting, so switching in one
  * switches the others): on phones a FAB that collapses to its icon while scrolling, on TV and desktop an inline
  * button in the screen header ([ProviderSwitcherInlineButton]), and an [AdaptiveSheet] listing the
- * available sources (bottom sheet on phones, dialog on TV and desktop).
+ * available sources (bottom sheet on phones, dialog on TV and desktop). From Home the sheet also ends
+ * with the entry to arrange its rows, always in view below the list.
  */
 
 @Composable
@@ -72,13 +75,14 @@ fun ProviderSwitcherSheet(
     selectedProviderId: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    onCustomizeHome: (() -> Unit)? = null,
 ) {
     AdaptiveSheet(
         title = stringResource(Res.string.home_source),
         onDismissRequest = onDismiss,
         presentation = SheetPresentation.Dialog,
     ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             providers.forEach { provider ->
                 ListItem(
                     headlineContent = { Text(provider.displayName) },
@@ -88,6 +92,15 @@ fun ProviderSwitcherSheet(
                     modifier = Modifier.clickable { onSelect(provider.id) },
                 )
             }
+        }
+        if (onCustomizeHome != null) {
+            HorizontalDivider()
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.home_customize)) },
+                supportingContent = { Text(stringResource(Res.string.home_customize_summary)) },
+                leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.padding(12.dp)) },
+                modifier = Modifier.clickable(onClick = onCustomizeHome),
+            )
         }
     }
 }

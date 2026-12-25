@@ -107,6 +107,7 @@ internal fun CatalogNodeContent(
                             filters = filters,
                             title = node.label,
                             subtitle = (parents.map { it.label } + sourceName).joinToString(" · "),
+                            path = state.path.map { it.id },
                         ),
                     )
                 },

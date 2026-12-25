@@ -32,6 +32,13 @@ import kotlinx.coroutines.flow.asStateFlow
  * - Video: mpv's software render API draws each frame into memory (decoding stays hardware
  *   accelerated with hwdec=auto-copy), and the frame is exposed as [frame] for the Compose
  *   PlayerSurface, so the Compose controls are drawn over the video. Subtitles are drawn by mpv.
+ * - HDR (PQ and HLG): the software render API does not convert it, so its colors would come out
+ *   washed out. mpv's gpu filter brings it to SDR, already at the size of the frames drawn here
+ *   and with its lightest settings, so 4K at 60 fps stays smooth on integrated graphics too. If
+ *   the filter cannot start on this computer, or stops working, the video plays as it is. Only
+ *   its EGL variant is used: the Vulkan one crashes the process when Vulkan cannot start. The
+ *   filter draws the subtitles and does not give them back when it is removed: mpv's sub filter,
+ *   added and removed at once, does.
  * - An end of file that is not a real end (nothing played, no duration, or broken off with more
  *   than a minute left) is reported as [PlayerEvent.Error], so the next source is tried and the
  *   episode is not marked watched.
@@ -114,6 +121,12 @@ class MpvPlayerEngine private constructor(
     @Volatile private var restoreSubtitle: String? = null
     @Volatile private var restorePending = false
 
+    private val filterLock = Any()
+    private var hdrFilter = ""
+    private var hdrFilterUnavailable = false
+    private var subtitlesInFilter = false
+    internal val convertsHdr: Boolean get() = synchronized(filterLock) { hdrFilter.isNotEmpty() }
+
     private val frameSignal = Semaphore(0)
     private val updateCallback = LibMpv.UpdateCallback { frameSignal.release() }
     private val renderReady = CountDownLatch(1)
@@ -137,6 +150,9 @@ class MpvPlayerEngine private constructor(
             "vid" to LibMpv.FORMAT_STRING,
             "aid" to LibMpv.FORMAT_STRING,
             "sid" to LibMpv.FORMAT_STRING,
+            "video-params/gamma" to LibMpv.FORMAT_STRING,
+            "video-params/dw" to LibMpv.FORMAT_INT64,
+            "video-params/dh" to LibMpv.FORMAT_INT64,
         ).forEach { (name, format) -> mpv.mpv_observe_property(handle, 0, name, format) }
         mpv.mpv_request_log_messages(handle, "warn")
         renderThread.start()
@@ -245,6 +261,7 @@ class MpvPlayerEngine private constructor(
         sawPlaying = false
         ended = false
         _videoSize.value = null
+        clearHdrFilter()
         lastTimeMs = positionMs.coerceAtLeast(0L)
         lastLengthMs = 0L
         bufferedMs = 0L
@@ -394,6 +411,7 @@ class MpvPlayerEngine private constructor(
                 sawPlaying = true
                 if (proxyTried) AppLog.d(TAG, "playing through the proxy")
                 updateStatus()
+                updateHdrFilter()
             }
             LibMpv.EVENT_END_FILE -> if (event.endEntryId == currentEntryId) onEndFile(event.endReason, event.endError)
             LibMpv.EVENT_LOG_MESSAGE -> onLog(event)
@@ -428,7 +446,40 @@ class MpvPlayerEngine private constructor(
                 updateVideoSize()
             }
             "track-list/count", "vid", "aid", "sid" -> refreshTracks()
+            "video-params/gamma", "video-params/dw", "video-params/dh" -> updateHdrFilter()
         }
+    }
+
+    private fun updateHdrFilter() = synchronized(filterLock) {
+        val gamma = get("video-params/gamma") ?: return@synchronized
+        val width = get("video-params/dw")?.toIntOrNull() ?: return@synchronized
+        val height = get("video-params/dh")?.toIntOrNull() ?: return@synchronized
+        val sideways = (get("video-params/rotate")?.toIntOrNull() ?: 0) % 180 != 0
+        val size = if (gamma in HDR_GAMMAS && !hdrFilterUnavailable) hdrFilterSize(width, height, sideways) else null
+        if (size != null) {
+            val filter = "gpu=w=${size.first}:h=${size.second}:api=egl"
+            if (hdrFilter == filter) return@synchronized
+            if (mpv.mpv_set_property_string(handle, "vf", filter) >= 0) {
+                hdrFilter = filter
+                subtitlesInFilter = true
+                AppLog.d(TAG, "HDR video ($gamma) converted to SDR with $filter")
+                return@synchronized
+            }
+            hdrFilterUnavailable = true
+            AppLog.w(TAG, "HDR video, but the gpu filter could not start: colors are not converted")
+        }
+        clearHdrFilter()
+        if (subtitlesInFilter) {
+            subtitlesInFilter = false
+            set("vf", "sub")
+            set("vf", "")
+        }
+    }
+
+    private fun clearHdrFilter() = synchronized(filterLock) {
+        if (hdrFilter.isEmpty()) return@synchronized
+        hdrFilter = ""
+        set("vf", "")
     }
 
     private fun updateVideoSize() {
@@ -475,7 +526,12 @@ class MpvPlayerEngine private constructor(
     private fun onLog(event: MpvEvent) {
         val level = event.logLevel.orEmpty()
         val line = "${event.logPrefix.orEmpty()}: ${event.logText.orEmpty().trim()}"
-        if (level == "error" || level == "fatal") lastMpvError = line
+        if ((level == "error" || level == "fatal") && event.logPrefix != "gpu") lastMpvError = line
+        if (HDR_FILTER_FAILURES.any { it in line }) {
+            synchronized(filterLock) { hdrFilterUnavailable = true }
+            AppLog.w(TAG, "the gpu filter does not work here: HDR colors are not converted")
+            updateHdrFilter()
+        }
         if (line == lastLogLine || logLines >= MAX_LOG_LINES) return
         lastLogLine = line
         logLines++
@@ -635,6 +691,19 @@ class MpvPlayerEngine private constructor(
         private const val MAX_LOG_LINES = 60
         private const val MAX_FRAME_WIDTH = 1920
 
+        private val HDR_GAMMAS = setOf("pq", "hlg")
+        private val HDR_FILTER_FAILURES = listOf("Creating filter 'gpu' failed", "Disabling filter gpu")
+
+        internal fun hdrFilterSize(width: Int, height: Int, sideways: Boolean): Pair<Int, Int>? {
+            val w = if (sideways) height else width
+            val h = if (sideways) width else height
+            return when {
+                w <= 0 || h <= 0 -> null
+                w > MAX_FRAME_WIDTH -> MAX_FRAME_WIDTH to (h.toLong() * MAX_FRAME_WIDTH / w).toInt().coerceAtLeast(1)
+                else -> w to h
+            }
+        }
+
         private const val SUBTITLES_OFF = "<off>"
 
         private const val MPV_SUB_FONT_SIZE = 55
@@ -703,6 +772,14 @@ class MpvPlayerEngine private constructor(
                 BufferSizeOption.LONG -> "180"
             },
             "sub-auto" to "no",
+            "hdr-compute-peak" to "no",
+            "scale" to "bilinear",
+            "dscale" to "bilinear",
+            "cscale" to "bilinear",
+            "dither" to "no",
+            "correct-downscaling" to "no",
+            "linear-downscaling" to "no",
+            "sigmoid-upscaling" to "no",
             "msg-level" to "all=warn",
         )
     }

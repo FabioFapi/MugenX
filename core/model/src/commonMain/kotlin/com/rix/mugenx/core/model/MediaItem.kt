@@ -69,6 +69,7 @@ data class HomeSection(
     val items: List<MediaItem>,
     val providerId: String = "",
     val hasMore: Boolean = false,
+    val ranked: Boolean = false,
 )
 
 data class HomeSectionDef(

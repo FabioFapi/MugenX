@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search
 
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.data.ProviderSearchResult
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
@@ -95,6 +96,27 @@ inline fun List<ProviderResults>.updateProvider(
     transform: (ProviderResults) -> ProviderResults,
 ): List<ProviderResults> = map { if (it.providerId == providerId) transform(it) else it }
 
+fun namesATitle(query: String, items: List<MediaItem>): Boolean =
+    items.any { it.title.trim().equals(query.trim(), ignoreCase = true) }
+
+fun SearchUiState.withPeople(found: List<Person>): SearchUiState = copy(
+    people = found,
+    peopleLoading = false,
+    peopleAwaited = false,
+    peopleFirst = found.isNotEmpty() && !namesATitle(query, gridItems),
+)
+
+fun SearchUiState.untilPeople(): SearchUiState =
+    if (!peopleAwaited) this else copy(providers = providers.map { ProviderResults(it.providerId, it.providerName) })
+
+private fun SearchUiState.withoutPeople(): SearchUiState =
+    copy(
+        people = emptyList(),
+        peopleLoading = false,
+        peopleAwaited = false,
+        peopleFirst = false,
+    )
+
 fun SearchUiState.owns(serial: Long): Boolean = run?.serial == serial
 
 fun SearchUiState.typing(text: String): SearchUiState = copy(
@@ -103,7 +125,7 @@ fun SearchUiState.typing(text: String): SearchUiState = copy(
     suggestions = suggestions.takeIf { text.trim().length >= MIN_SUGGESTION_QUERY_LENGTH },
     suggesting = false,
     seeAllProviderId = null,
-)
+).withoutPeople()
 
 fun SearchUiState.launching(text: String, origin: SubmitOrigin, expected: List<ProviderResults>, fetching: Boolean): SearchUiState {
     val serial = lastSerial + 1
@@ -115,7 +137,7 @@ fun SearchUiState.launching(text: String, origin: SubmitOrigin, expected: List<P
         suggestions = null,
         suggesting = false,
         seeAllProviderId = null,
-    )
+    ).withoutPeople()
 }
 
 fun toggleProviderSelection(selected: Set<String>, providerId: String, allIds: List<String>): Set<String> {
@@ -135,7 +157,7 @@ fun SearchUiState.stepBack(): SearchUiState? {
         current != null -> when (current.origin) {
             SubmitOrigin.EXTERNAL -> null
             SubmitOrigin.HISTORY -> reset()
-            SubmitOrigin.FIELD -> copy(run = null, seeAllProviderId = null, refocusTick = refocusTick + 1)
+            SubmitOrigin.FIELD -> copy(run = null, seeAllProviderId = null, refocusTick = refocusTick + 1).withoutPeople()
         }
         query.isNotEmpty() -> reset()
         else -> null
@@ -149,4 +171,4 @@ fun SearchUiState.reset(): SearchUiState = copy(
     suggestions = null,
     suggesting = false,
     seeAllProviderId = null,
-)
+).withoutPeople()

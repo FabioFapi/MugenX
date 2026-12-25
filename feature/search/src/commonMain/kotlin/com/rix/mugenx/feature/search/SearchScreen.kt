@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search
 
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.ui.shortcut.ShortcutHandler
 import com.rix.mugenx.core.ui.shortcut.AppShortcut
 import com.rix.mugenx.core.network.SearchResultsViewOption
@@ -73,6 +74,7 @@ private val MaxContentWidth = 1200.dp
 @Composable
 fun SearchScreen(
     onNavigateToDetails: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
     modifier: Modifier = Modifier,
     initialQuery: String? = null,
     autoFocus: Boolean = false,
@@ -82,7 +84,7 @@ fun SearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(initialQuery) { initialQuery?.let(viewModel::searchInitial) }
 
-    val actions = rememberSearchActions(viewModel, onNavigateToDetails, onNavigateBack)
+    val actions = rememberSearchActions(viewModel, onNavigateToDetails, onNavigateBack, onOpenPerson)
     val focusOnOpen = remember(viewModel) { autoFocus && viewModel.takeOpenFocus() }
 
     PlatformBackHandler(enabled = state.handlesBack) { viewModel.onBack() }
@@ -103,12 +105,14 @@ internal fun rememberSearchActions(
     viewModel: SearchViewModel,
     onNavigateToDetails: (MediaItem) -> Unit,
     onNavigateBack: () -> Unit,
+    onOpenPerson: (Person) -> Unit,
 ): SearchActions {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val isTv = LocalIsTv.current
     val navigateToDetails by rememberUpdatedState(onNavigateToDetails)
     val navigateBack by rememberUpdatedState(onNavigateBack)
+    val openPerson by rememberUpdatedState(onOpenPerson)
 
     return remember(viewModel, keyboard, focusManager, isTv) {
         fun hideKeyboard() {
@@ -144,6 +148,7 @@ internal fun rememberSearchActions(
             onRetryLoadMore = viewModel::retryLoadMore,
             onOpenSeeAll = viewModel::openSeeAll,
             onCloseSeeAll = viewModel::closeSeeAll,
+            onOpenPerson = { hideKeyboard(); openPerson(it) },
         )
     }
 }
@@ -197,7 +202,7 @@ internal fun SearchContent(
 }
 
 @Composable
-private fun SearchDialogs(state: SearchUiState, actions: SearchActions) {
+internal fun SearchDialogs(state: SearchUiState, actions: SearchActions) {
     state.filterDraft?.let { SearchFiltersSheet(draft = it, providers = state.searchableProviders, actions = actions) }
     state.pendingClear?.let { ConfirmClearDialog(target = it, actions = actions) }
 }
@@ -293,7 +298,7 @@ private fun ColumnScope.SearchBody(
                     actions = actions,
                 )
                 SearchStage.RESULTS -> SearchResultsContent(
-                    state = state,
+                    state = remember(state) { state.untilPeople() },
                     posterWidth = posterWidth,
                     actions = actions,
                     focusFirst = focusResults,

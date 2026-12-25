@@ -74,7 +74,7 @@ import org.koin.compose.koinInject
  * windows (tablets in landscape, TVs) menu and section sit side by side (list-detail) and the
  * section headers drop their back button. A pending mugenx://repo link opens the
  * Extensions section, which asks to confirm it. [onNavigateToDetails] opens a title from the
- * history (Stats and history section).
+ * history (Stats and history section), [onCustomizeHome] the page that arranges Home (Appearance).
  */
 
 @Serializable
@@ -100,16 +100,17 @@ private val MenuPaneWidth = 360.dp
 @Composable
 fun SettingsScreen(
     onNavigateToDetails: (MediaItem) -> Unit,
+    onCustomizeHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalIsTv.current
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        if (!isTv && maxWidth >= TwoPaneMinWidth) TwoPaneSettings(onNavigateToDetails) else SinglePaneSettings(onNavigateToDetails)
+        if (!isTv && maxWidth >= TwoPaneMinWidth) TwoPaneSettings(onNavigateToDetails, onCustomizeHome) else SinglePaneSettings(onNavigateToDetails, onCustomizeHome)
     }
 }
 
 @Composable
-private fun SinglePaneSettings(onNavigateToDetails: (MediaItem) -> Unit) {
+private fun SinglePaneSettings(onNavigateToDetails: (MediaItem) -> Unit, onCustomizeHome: () -> Unit) {
     val backStack = rememberNavBackStack(SettingsSavedStateConfiguration, SettingsMenuKey)
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
     var lastOpened by remember { mutableStateOf<SettingsCategory?>(null) }
@@ -136,13 +137,13 @@ private fun SinglePaneSettings(onNavigateToDetails: (MediaItem) -> Unit) {
                     focusOnTv = lastOpened,
                 )
             }
-            entry<SettingsCategoryKey> { key -> CategoryScreen(category = key.category, onBack = back, onNavigateToDetails = onNavigateToDetails) }
+            entry<SettingsCategoryKey> { key -> CategoryScreen(category = key.category, onBack = back, onNavigateToDetails = onNavigateToDetails, onCustomizeHome = onCustomizeHome) }
         },
     )
 }
 
 @Composable
-private fun TwoPaneSettings(onNavigateToDetails: (MediaItem) -> Unit) {
+private fun TwoPaneSettings(onNavigateToDetails: (MediaItem) -> Unit, onCustomizeHome: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(SettingsCategory.entries.first()) }
     val linkRequests = koinInject<RepositoryLinkRequests>()
     val pendingRepositoryLink by linkRequests.pending.collectAsStateWithLifecycle()
@@ -160,17 +161,22 @@ private fun TwoPaneSettings(onNavigateToDetails: (MediaItem) -> Unit) {
         VerticalDivider()
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             CompositionLocalProvider(LocalSettingsTwoPane provides true) {
-                CategoryScreen(category = selected, onBack = {}, onNavigateToDetails = onNavigateToDetails)
+                CategoryScreen(category = selected, onBack = {}, onNavigateToDetails = onNavigateToDetails, onCustomizeHome = onCustomizeHome)
             }
         }
     }
 }
 
 @Composable
-private fun CategoryScreen(category: SettingsCategory, onBack: () -> Unit, onNavigateToDetails: (MediaItem) -> Unit) {
+private fun CategoryScreen(
+    category: SettingsCategory,
+    onBack: () -> Unit,
+    onNavigateToDetails: (MediaItem) -> Unit,
+    onCustomizeHome: () -> Unit,
+) {
     when (category) {
         SettingsCategory.GENERAL -> GeneralSettingsScreen(onBack = onBack)
-        SettingsCategory.UI -> UiSettingsScreen(onBack = onBack)
+        SettingsCategory.UI -> UiSettingsScreen(onBack = onBack, onCustomizeHome = onCustomizeHome)
         SettingsCategory.PLAYER -> PlayerSettingsScreen(onBack = onBack)
         SettingsCategory.DOWNLOADS -> DownloadsSettingsScreen(onBack = onBack)
         SettingsCategory.ACCOUNT -> AccountSettingsScreen(onBack = onBack)

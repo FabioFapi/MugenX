@@ -1,6 +1,8 @@
 package com.rix.mugenx.feature.home.components
 
+import com.rix.mugenx.core.data.OwnRow
 import com.rix.mugenx.core.model.HomeSection
+import com.rix.mugenx.feature.home.HomeRow
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 
@@ -37,3 +39,6 @@ internal val placeholderSections: List<HomeSection> = listOf(
         items = (1..MAX_CAROUSEL_ITEMS + 2).map { placeholderItem("shelf-$section-$it") },
     )
 }
+
+internal val placeholderRows: List<HomeRow> =
+    listOf(HomeRow.Own(OwnRow.CONTINUE_WATCHING), HomeRow.Own(OwnRow.NEW_EPISODES)) + placeholderSections.map { HomeRow.Section(it) }

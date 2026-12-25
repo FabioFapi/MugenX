@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rix.mugenx.core.network.DarkModeOption
 import com.rix.mugenx.core.network.posterSizeFor
 import com.rix.mugenx.core.resources.*
+import com.rix.mugenx.core.ui.component.LocalExpressiveAvatars
 import com.rix.mugenx.core.ui.component.LocalPosterScale
 import com.rix.mugenx.core.ui.device.LocalIsDesktop
 import com.rix.mugenx.core.ui.device.LocalIsTv
@@ -136,6 +137,7 @@ fun MugenXRoot(
         val titleArt = remember(metadata) { RepositoryTitleArt(metadata) }
         CompositionLocalProvider(
             LocalPosterScale provides posterScale,
+            LocalExpressiveAvatars provides preferences.expressiveAvatars,
             LocalItemScores provides itemScores,
             LocalTitleArt provides titleArt,
             LocalOpenProfiles provides { profilesOpen = true },

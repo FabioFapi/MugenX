@@ -23,14 +23,17 @@ in *Settings › About › Legal notes*.
 
 Also included:
 
-- **Home** with a featured banner, *Continue watching* and the sections of the selected source.
+- **Home** with a featured banner, the sections of the selected source and your own rows: *Continue
+  watching*, *New episodes*, *Airing today* and *Plan to watch*. Rows can be
+  reordered, hidden, renamed and added.
 - **Search** across every enabled source at once, with suggestions, recent searches, voice search
-  (Android) and filters by source and content type.
+  (Android) and filters by source and content type. It also finds people: directors, actors, voice
+  actors and writers, with the titles they worked on ([guide](docs/EXTENSIONS.md#search-by-person)).
 - **Release calendar** with the week's episodes, airing times and countdowns.
 - **Title details**: plot, cast, score, recommendations, seasons and episodes with watched state,
   dubbed/original versions, and *Migrate to another provider* when a source stops working.
 - **Personalization**: dynamic color, theme color, dark mode and pure black (OLED), grid or rows,
-  poster size; English, Italian, German, Spanish and French; DNS over HTTPS.
+  poster size, expressive shapes for the photos of people; English, Italian, German, Spanish and French; DNS over HTTPS.
 - **Profiles**: everyone at home gets their own library, progress and history, with or without
   Cloud sync ([guide](docs/CLOUD_SYNC.md#profiles)).
 - **Keyboard shortcuts** on desktop, listed in *Settings › Keyboard shortcuts* (or press F1).

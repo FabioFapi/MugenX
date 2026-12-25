@@ -2,6 +2,7 @@ package com.rix.mugenx.navigation
 
 import androidx.navigation3.runtime.NavKey
 import com.rix.mugenx.core.model.MediaItem
+import com.rix.mugenx.core.model.Person
 import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
@@ -21,6 +22,12 @@ data object HomeKey : NavKey
 data class HomeSectionKey(val providerId: String, val sectionId: String, val title: String) : NavKey
 
 @Serializable
+data object HomeLayoutKey : NavKey
+
+@Serializable
+data class HomeCategoriesKey(val providerId: String) : NavKey
+
+@Serializable
 data object CalendarKey : NavKey
 
 @Serializable
@@ -35,6 +42,7 @@ data class CatalogGridKey(
     val filters: List<CatalogFilterArg>,
     val title: String,
     val subtitle: String,
+    val path: List<String> = emptyList(),
 ) : NavKey
 
 @Serializable
@@ -52,11 +60,16 @@ data object SettingsKey : NavKey
 @Serializable
 data class DetailsKey(val item: MediaItem) : NavKey
 
+@Serializable
+data class PersonKey(val person: Person) : NavKey
+
 val NavKeySavedStateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(HomeKey::class, HomeKey.serializer())
             subclass(HomeSectionKey::class, HomeSectionKey.serializer())
+            subclass(HomeLayoutKey::class, HomeLayoutKey.serializer())
+            subclass(HomeCategoriesKey::class, HomeCategoriesKey.serializer())
             subclass(CalendarKey::class, CalendarKey.serializer())
             subclass(SearchKey::class, SearchKey.serializer())
             subclass(CatalogNodeKey::class, CatalogNodeKey.serializer())
@@ -65,6 +78,7 @@ val NavKeySavedStateConfiguration = SavedStateConfiguration {
             subclass(SearchQueryKey::class, SearchQueryKey.serializer())
             subclass(SettingsKey::class, SettingsKey.serializer())
             subclass(DetailsKey::class, DetailsKey.serializer())
+            subclass(PersonKey::class, PersonKey.serializer())
         }
     }
 }

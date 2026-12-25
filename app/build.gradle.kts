@@ -30,6 +30,7 @@ kotlin {
             api(project(":feature:home"))
             api(project(":feature:search"))
             api(project(":feature:details"))
+            api(project(":feature:person"))
             api(project(":feature:player"))
             api(project(":feature:library"))
             api(project(":feature:calendar"))

@@ -54,6 +54,24 @@
     <string name="home_source_description">Sorgente: %1$s</string>
     <string name="home_minutes_left">restano %1$d min</string>
     <string name="home_see_all">Mostra tutti</string>
+    <string name="home_new_episodes">Nuovi episodi</string>
+    <string name="home_airing_today">In uscita oggi</string>
+    <string name="home_customize">Personalizza Home</string>
+    <string name="home_customize_summary">Scegli, ordina e aggiungi le righe della Home</string>
+    <string name="home_customize_own_row">I tuoi titoli, su tutte le fonti</string>
+    <string name="home_customize_added">Aggiunta da te · %1$s</string>
+    <string name="home_customize_missing">Non più disponibile su questa fonte</string>
+    <string name="home_customize_add">Aggiungi sezione</string>
+    <string name="home_customize_no_categories">Questa fonte non ha categorie da aggiungere.</string>
+    <string name="home_customize_rename">Rinomina</string>
+    <string name="home_customize_rename_hint">Lascia vuoto per usare il nome originale</string>
+    <string name="home_customize_move_up">Sposta su</string>
+    <string name="home_customize_move_down">Sposta giù</string>
+    <string name="home_customize_reorder">Trascina per riordinare</string>
+    <string name="home_customize_reset_message">Ordine, nomi e righe nascoste di %1$s tornano come in origine e le sezioni aggiunte da te vengono tolte. Le righe con i tuoi titoli tornano visibili su tutte le fonti.</string>
+    <string name="home_add_category">Aggiungi alla Home</string>
+    <string name="home_remove_category">Togli dalla Home</string>
+    <string name="home_nothing_to_show">Le righe di questa Home sono tutte nascoste o vuote.</string>
     <string name="library_add">Aggiungi alla libreria</string>
     <string name="library_remove">Rimuovi dalla libreria</string>
 
@@ -302,6 +320,8 @@
     <string name="settings_grid">Griglia invece di righe</string>
     <string name="settings_grid_summary">Mostra libreria e home in griglia</string>
     <string name="settings_poster_size">Dimensione poster</string>
+    <string name="settings_expressive_avatars">Forme espressive per le foto</string>
+    <string name="settings_expressive_avatars_summary">La foto di ogni persona ha una sua forma. Se disattivata, le foto sono tonde</string>
     <string name="settings_confirm_exit">Chiedi conferma per uscire</string>
     <string name="settings_theme_color">Colore del tema</string>
     <string name="settings_theme_color_summary">Tutta la palette dell'app viene generata dal colore scelto</string>
@@ -555,6 +575,8 @@
     <string name="calendar_reminder_remove">Rimuovi promemoria</string>
     <string name="calendar_empty_mine">Nessuna delle tue serie esce questa settimana</string>
     <string name="calendar_empty_week">Nessuna uscita questa settimana</string>
+    <string name="calendar_no_results">Nessun risultato trovato</string>
+    <string name="calendar_slow_hint">La sorgente ci mette troppo a rispondere. Se arriva qualcosa, comparirà qui.</string>
     <string name="calendar_show_all">Mostra tutte</string>
     <string name="calendar_derived_note">%1$s non pubblica un calendario: qui vedi le uscite delle serie che segui e di quelle nella sua Home, con le date della sorgente, di AniList o di TMDB.</string>
     <string name="calendar_derived_empty_title">Nessuna uscita trovata questa settimana</string>
@@ -1022,10 +1044,7 @@
     <string name="plugin_error_unsigned">L'estensione non è firmata</string>
     <string name="plugin_error_signature_changed">L'estensione è firmata con una chiave diversa da quella installata: disinstallala prima di installare questa versione</string>
     <string name="plugin_error_signature_mismatch">L'estensione non è firmata con la chiave dichiarata dal suo repository</string>
-    <string name="apk_section_popular">Popolari su %1$s</string>
-    <string name="apk_section_latest">Ultimi su %1$s</string>
-    <string name="apk_section_filter">%1$s su %2$s</string>
-    <string name="apk_section_dubbed">Doppiati su %1$s</string>
+    <string name="apk_section_dubbed">Doppiati</string>
     <string name="apk_status_hiatus">In pausa</string>
     <string name="extensions_apk_badge">Estensione Android (APK)</string>
     <string name="extensions_apk_note">Estensione anime nel formato delle app simili. Viene eseguita come codice dentro MugenX: installa solo estensioni da repository di cui ti fidi.</string>
@@ -1240,4 +1259,18 @@
     <string name="update_dialog_update">Aggiorna</string>
     <string name="update_dialog_later">Più tardi</string>
     <string name="update_dialog_hide">Nascondi</string>
+    <string name="search_people">Persone</string>
+    <string name="person_role_directing">Regia</string>
+    <string name="person_role_creating">Creazione</string>
+    <string name="person_role_acting">Recitazione</string>
+    <string name="person_role_voice">Doppiaggio</string>
+    <string name="person_role_writing">Sceneggiatura</string>
+    <string name="person_role_other">Altro</string>
+    <string name="person_empty">Nessun titolo trovato per questa persona.</string>
+    <string name="title_search_searching">Cerco nelle tue sorgenti…</string>
+    <string name="title_search_none">Nessuna delle tue sorgenti ha questo titolo.</string>
+    <string name="title_search_failed">Sorgenti che non hanno risposto: %1$d</string>
+    <string name="title_search_by_hand">Cerca a mano</string>
+    <string name="details_directed_by">Regia di</string>
+    <string name="details_created_by">Creato da</string>
 </resources>

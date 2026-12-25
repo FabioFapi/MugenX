@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rix.mugenx.core.model.MediaItem
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.component.ProviderSwitcherButton
 import com.rix.mugenx.core.ui.component.ProviderSwitcherInlineButton
@@ -80,6 +81,7 @@ fun CatalogScreen(
     onOpenSearch: (query: String?) -> Unit,
     onOpen: (CatalogDestination) -> Unit,
     onNavigateToDetails: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CatalogViewModel = koinViewModel(),
 ) {
@@ -106,6 +108,7 @@ fun CatalogScreen(
         DesktopCatalogScreen(
             viewModel = viewModel,
             onNavigateToDetails = onNavigateToDetails,
+            onOpenPerson = onOpenPerson,
             onOpenSourceSwitcher = { showSourceSwitcher = true },
             modifier = modifier,
         )

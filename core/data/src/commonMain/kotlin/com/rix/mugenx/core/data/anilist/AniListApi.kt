@@ -23,6 +23,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -273,6 +274,107 @@ class AniListApi(
         }.distinctBy { it.id }
     }
 
+    suspend fun searchStaff(name: String, perPage: Int = 10): List<AniListStaffProfile> {
+        val data = query(
+            null,
+            """
+            query(${'$'}name: String, ${'$'}perPage: Int) { Page(perPage: ${'$'}perPage) {
+              staff(search: ${'$'}name, sort: SEARCH_MATCH) { id name { full } image { large } primaryOccupations favourites }
+            } }
+            """,
+            buildJsonObject {
+                put("name", name)
+                put("perPage", perPage)
+            },
+        )
+        return data.obj("Page")?.array("staff").orEmpty().mapNotNull { node ->
+            val staff = node as? JsonObject ?: return@mapNotNull null
+            AniListStaffProfile(
+                id = staff.int("id") ?: return@mapNotNull null,
+                name = staff.obj("name")?.str("full")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null,
+                imageUrl = staff.obj("image")?.str("large")?.takeUnless { it.endsWith("/default.jpg") },
+                occupations = staff.array("primaryOccupations").mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+                favourites = staff.int("favourites") ?: 0,
+            )
+        }
+    }
+
+    suspend fun directors(mediaId: Int): List<AniListStaff> {
+        val data = query(
+            null,
+            """
+            query(${'$'}id: Int) { Media(id: ${'$'}id, type: ANIME) {
+              staff(sort: [RELEVANCE, ID], perPage: 25) { edges { role node { id name { full } image { large } } } }
+            } }
+            """,
+            buildJsonObject { put("id", mediaId) },
+        )
+        return data.obj("Media")?.obj("staff")?.array("edges").orEmpty().mapNotNull { e ->
+            val edge = e as? JsonObject ?: return@mapNotNull null
+            if (edge.str("role") !in DIRECTOR_ROLES) return@mapNotNull null
+            val staff = edge.obj("node") ?: return@mapNotNull null
+            AniListStaff(
+                id = staff.int("id") ?: return@mapNotNull null,
+                name = staff.obj("name")?.str("full")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
+                imageUrl = staff.obj("image")?.str("large")?.takeUnless { it.endsWith("/default.jpg") },
+            )
+        }.distinctBy { it.id }
+    }
+
+    suspend fun staffCredits(staffId: Int): List<AniListStaffCredit> {
+        val credits = LinkedHashMap<Int, AniListStaffCredit>()
+        var first = 1
+        while (first <= MAX_STAFF_PAGES) {
+            val pages = first until first + STAFF_PAGES_PER_REQUEST
+            val fields = pages.joinToString("\n") { page ->
+                "s$page: staffMedia(type: ANIME, sort: POPULARITY_DESC, perPage: 25, page: $page) { " +
+                    "pageInfo { hasNextPage } edges { staffRole node { ...title } } }\n" +
+                    "c$page: characterMedia(sort: POPULARITY_DESC, perPage: 25, page: $page) { " +
+                    "pageInfo { hasNextPage } edges { node { ...title } } }"
+            }
+            val data = query(
+                null,
+                "query(${'$'}id: Int) { Staff(id: ${'$'}id) {\n$fields\n} }\n" +
+                    "fragment title on Media { id type format popularity averageScore seasonYear startDate { year } " +
+                    "title { english romaji native } coverImage { large } }",
+                buildJsonObject { put("id", staffId) },
+            )
+            val staff = data.obj("Staff") ?: break
+            for (page in pages) {
+                staff.obj("s$page")?.array("edges").orEmpty().forEach { credits.add(it, voiced = false) }
+                staff.obj("c$page")?.array("edges").orEmpty().forEach { credits.add(it, voiced = true) }
+            }
+            val more = listOf("s", "c").any { staff.obj("$it${pages.last}")?.obj("pageInfo")?.str("hasNextPage") == "true" }
+            if (!more) break
+            first += STAFF_PAGES_PER_REQUEST
+        }
+        return credits.values.toList()
+    }
+
+    private fun MutableMap<Int, AniListStaffCredit>.add(element: JsonElement, voiced: Boolean) {
+        val edge = element as? JsonObject ?: return
+        val media = edge.obj("node")?.takeIf { it.str("type") == "ANIME" } ?: return
+        val id = media.int("id") ?: return
+        val roles = setOfNotNull(edge.str("staffRole"))
+        val known = get(id)
+        val title = media.obj("title")
+        put(
+            id,
+            known?.copy(staffRoles = known.staffRoles + roles, voiced = known.voiced || voiced) ?: AniListStaffCredit(
+                mediaId = id,
+                titles = listOfNotNull(title?.str("english"), title?.str("romaji"), title?.str("native"))
+                    .map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+                year = media.int("seasonYear") ?: media.obj("startDate")?.int("year"),
+                isMovie = media.str("format") == "MOVIE",
+                coverUrl = media.obj("coverImage")?.str("large"),
+                averageScore = media.int("averageScore"),
+                popularity = media.int("popularity") ?: 0,
+                staffRoles = roles,
+                voiced = voiced,
+            ),
+        )
+    }
+
     suspend fun saveEntry(token: String, mediaId: Int, status: AniListStatus?, progress: Int?, score: Double?): AniListEntry {
         val data = query(
             token,
@@ -430,6 +532,9 @@ class AniListApi(
         const val MAX_FOREGROUND_WAIT_MS = 15_000L
         const val PAGE_SIZE = 50
         const val MAX_SCHEDULE_PAGES = 4
+        const val STAFF_PAGES_PER_REQUEST = 4
+        const val MAX_STAFF_PAGES = 8
+        val DIRECTOR_ROLES = setOf("Director", "Chief Director", "Series Director")
     }
 }
 

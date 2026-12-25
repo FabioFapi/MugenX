@@ -1,5 +1,13 @@
 package com.rix.mugenx.feature.details.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.clickable
+import com.rix.mugenx.core.ui.modifier.focusHighlight
+import com.rix.mugenx.core.model.Person
 import androidx.compose.ui.graphics.RectangleShape
 import com.rix.mugenx.core.ui.modifier.HorizontalShelf
 import androidx.compose.ui.focus.focusRestorer
@@ -15,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import com.rix.mugenx.core.ui.modifier.mouseDragScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
@@ -36,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.rix.mugenx.core.ui.component.avatarShape
 import com.rix.mugenx.core.ui.image.AppAsyncImage
 import com.rix.mugenx.core.data.anilist.AniListCharacter
 import com.rix.mugenx.core.data.anilist.AniListCharacterRole
@@ -51,7 +59,6 @@ import com.rix.mugenx.core.ui.theme.MugenXTheme
  */
 
 private val AvatarSize = 96.dp
-private val AvatarShape = RoundedCornerShape(50.dp)
 private val CardWidth = AvatarSize + 8.dp
 private const val NameMaxLines = 2
 
@@ -83,6 +90,8 @@ internal fun CharactersRow(
     characters: List<AniListCharacter>,
     modifier: Modifier = Modifier,
     title: String? = null,
+    personOf: (AniListCharacter) -> Person? = { null },
+    onOpenPerson: (Person) -> Unit = {},
 ) {
     val nameStyle = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center)
     val lines = rememberCardTextLines(characters, nameStyle)
@@ -100,25 +109,39 @@ internal fun CharactersRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.focusRestorer().mouseDragScroll(rowState),
             ) {
-                items(characters, key = { it.id }) { CharacterCard(it, lines, nameStyle) }
+                items(characters, key = { it.id }) { character ->
+                    val person = personOf(character)
+                    CharacterCard(character, lines, nameStyle, onClick = person?.let { { onOpenPerson(it) } })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CharacterCard(character: AniListCharacter, lines: CardTextLines, nameStyle: TextStyle) {
+private fun CharacterCard(character: AniListCharacter, lines: CardTextLines, nameStyle: TextStyle, onClick: (() -> Unit)?) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val shape = avatarShape(character.name)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(CardWidth),
+        modifier = Modifier.width(CardWidth).then(
+            if (onClick == null) {
+                Modifier
+            } else {
+                Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            },
+        ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(AvatarSize)
-                .clip(AvatarShape)
+                .focusHighlight(focused = focused, shape = shape)
+                .clip(shape)
+                .indication(interactionSource, ripple(focusRingShape = shape))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .shimmer(AvatarShape),
+                .shimmer(shape),
         ) {
             if (character.imageUrl == null) {
                 Icon(

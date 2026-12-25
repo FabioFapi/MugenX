@@ -60,6 +60,7 @@ import com.rix.mugenx.core.data.reviews.TitleReviews
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.component.AdaptiveSheet
 import com.rix.mugenx.core.ui.component.SheetPresentation
+import com.rix.mugenx.core.ui.component.avatarShape
 import com.rix.mugenx.core.ui.modifier.HorizontalShelf
 import com.rix.mugenx.core.ui.modifier.ShimmerTextShape
 import com.rix.mugenx.core.ui.modifier.mouseDragScroll
@@ -340,7 +341,7 @@ private fun Avatar(review: TitleReview) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(AvatarSize)
-            .clip(CircleShape)
+            .clip(avatarShape(review.author))
             .background(MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Text(

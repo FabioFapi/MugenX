@@ -14,7 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.rix.mugenx.core.resources.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +46,8 @@ import com.rix.mugenx.core.ui.modifier.shimmer
 
 /**
  * Short ranked sections (for example "Top 10") shown as an M3 Expressive multi-browse
- * carousel: one large poster with rank, title and metadata followed by smaller ones.
+ * carousel: one large poster with rank, title and metadata followed by smaller ones. When they are
+ * the start of a longer chart, the header arrow opens all of it.
  */
 
 internal const val MAX_CAROUSEL_ITEMS = 10
@@ -50,14 +58,25 @@ internal fun HomeCarouselShelf(
     mediaItems: List<MediaItem>,
     onItemClick: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val isTv = LocalIsTv.current
     Column(modifier = modifier.padding(vertical = 12.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = 16.dp).shimmer(ShimmerTextShape),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = if (onSeeAll == null) 16.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f, fill = onSeeAll != null).shimmer(ShimmerTextShape),
+            )
+            if (onSeeAll != null) {
+                IconButton(onClick = onSeeAll) {
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(Res.string.home_see_all))
+                }
+            }
+        }
         val carouselState = rememberCarouselState { mediaItems.size }
         ProvideTvRowScroll {
             HorizontalMultiBrowseCarousel(

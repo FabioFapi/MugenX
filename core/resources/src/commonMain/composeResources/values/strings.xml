@@ -59,6 +59,24 @@
     <string name="home_source_description">Source: %1$s</string>
     <string name="home_minutes_left">%1$d min left</string>
     <string name="home_see_all">See all</string>
+    <string name="home_new_episodes">New episodes</string>
+    <string name="home_airing_today">Airing today</string>
+    <string name="home_customize">Customize Home</string>
+    <string name="home_customize_summary">Choose, sort and add the rows of Home</string>
+    <string name="home_customize_own_row">Your titles, on every source</string>
+    <string name="home_customize_added">Added by you · %1$s</string>
+    <string name="home_customize_missing">No longer offered by this source</string>
+    <string name="home_customize_add">Add section</string>
+    <string name="home_customize_no_categories">This source has no categories to add.</string>
+    <string name="home_customize_rename">Rename</string>
+    <string name="home_customize_rename_hint">Leave it empty to use the original name</string>
+    <string name="home_customize_move_up">Move up</string>
+    <string name="home_customize_move_down">Move down</string>
+    <string name="home_customize_reorder">Drag to reorder</string>
+    <string name="home_customize_reset_message">Order, names and hidden rows of %1$s go back to the original ones, and the sections you added are removed. Your own rows are shown again on every source.</string>
+    <string name="home_add_category">Add to Home</string>
+    <string name="home_remove_category">Remove from Home</string>
+    <string name="home_nothing_to_show">The rows of this Home are all hidden or empty.</string>
     <string name="library_add">Add to library</string>
     <string name="library_remove">Remove from library</string>
 
@@ -312,6 +330,8 @@
     <string name="settings_grid">Grid instead of rows</string>
     <string name="settings_grid_summary">Show library and home as a grid</string>
     <string name="settings_poster_size">Poster size</string>
+    <string name="settings_expressive_avatars">Expressive photo shapes</string>
+    <string name="settings_expressive_avatars_summary">Each person's photo gets its own shape. When off, photos are round</string>
     <string name="settings_confirm_exit">Ask before exiting</string>
     <string name="settings_theme_color">Theme color</string>
     <string name="settings_theme_color_summary">The whole app palette is generated from the chosen color</string>
@@ -565,6 +585,8 @@
     <string name="calendar_reminder_remove">Remove reminder</string>
     <string name="calendar_empty_mine">None of your shows airs this week</string>
     <string name="calendar_empty_week">Nothing airs this week</string>
+    <string name="calendar_no_results">No results found</string>
+    <string name="calendar_slow_hint">The source is taking too long to answer. If something arrives, it will appear here.</string>
     <string name="calendar_show_all">Show all</string>
     <string name="calendar_derived_note">%1$s publishes no calendar: these releases come from the shows you follow and the ones on its Home, with dates from the source, AniList or TMDB.</string>
     <string name="calendar_derived_empty_title">No releases found this week</string>
@@ -1030,10 +1052,7 @@
     <string name="plugin_error_unsigned">The extension is not signed</string>
     <string name="plugin_error_signature_changed">The extension is signed with a different key than the installed one: uninstall it before installing this version</string>
     <string name="plugin_error_signature_mismatch">The extension is not signed with the key its repository declares</string>
-    <string name="apk_section_popular">Popular on %1$s</string>
-    <string name="apk_section_latest">Latest on %1$s</string>
-    <string name="apk_section_filter">%1$s on %2$s</string>
-    <string name="apk_section_dubbed">Dubbed on %1$s</string>
+    <string name="apk_section_dubbed">Dubbed</string>
     <string name="apk_status_hiatus">On hiatus</string>
     <string name="extensions_apk_badge">Android extension (APK)</string>
     <string name="extensions_apk_note">Anime extension in the format of similar apps. It runs as code inside MugenX: install only extensions from repositories you trust.</string>
@@ -1248,4 +1267,18 @@
     <string name="update_dialog_update">Update</string>
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_hide">Hide</string>
+    <string name="search_people">People</string>
+    <string name="person_role_directing">Directing</string>
+    <string name="person_role_creating">Creation</string>
+    <string name="person_role_acting">Acting</string>
+    <string name="person_role_voice">Voice acting</string>
+    <string name="person_role_writing">Writing</string>
+    <string name="person_role_other">Other</string>
+    <string name="person_empty">No titles found for this person.</string>
+    <string name="title_search_searching">Searching your sources…</string>
+    <string name="title_search_none">None of your sources has this title.</string>
+    <string name="title_search_failed">Sources that did not answer: %1$d</string>
+    <string name="title_search_by_hand">Search by hand</string>
+    <string name="details_directed_by">Directed by</string>
+    <string name="details_created_by">Created by</string>
 </resources>

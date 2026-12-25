@@ -37,6 +37,7 @@ include(
     ":feature:home",
     ":feature:search",
     ":feature:details",
+    ":feature:person",
     ":feature:player",
     ":feature:library",
     ":feature:calendar",

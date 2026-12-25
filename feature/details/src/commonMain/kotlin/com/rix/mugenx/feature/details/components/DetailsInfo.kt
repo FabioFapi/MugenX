@@ -1,5 +1,12 @@
 package com.rix.mugenx.feature.details.components
 
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.rix.mugenx.core.data.metadata.CastMember
+import com.rix.mugenx.core.model.PersonRole
+import com.rix.mugenx.core.model.Person
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +24,8 @@ import com.rix.mugenx.core.data.anilist.AniListCharacterRole
 import com.rix.mugenx.core.data.anilist.AniListStaff
 import com.rix.mugenx.core.resources.Res
 import com.rix.mugenx.core.resources.details_cast
+import com.rix.mugenx.core.resources.details_created_by
+import com.rix.mugenx.core.resources.details_directed_by
 import androidx.compose.ui.text.font.FontStyle
 import org.jetbrains.compose.resources.stringResource
 import com.rix.mugenx.core.model.MediaDetails
@@ -34,7 +43,8 @@ import com.rix.mugenx.feature.details.TrackerPanelState
 /**
  * Details body: playback messages, expandable synopsis and genres; then what others think and
  * what the user tracks — the rating (mean of AniList and MyAnimeList) and the "Your lists" card
- * with the AniList and MyAnimeList entries — and finally the characters row. Reviews follow in
+ * with the AniList and MyAnimeList entries — and finally who directed it and the characters row,
+ * whose people open their own page. Reviews follow in
  * their own list item (ReviewsSection).
  */
 
@@ -53,6 +63,8 @@ internal fun DetailsInfo(
     reviews: ReviewsState = ReviewsState.Hidden,
     onOpenUrl: (String) -> Unit = {},
     extras: TitleExtras? = null,
+    directors: List<Person> = emptyList(),
+    onOpenPerson: (Person) -> Unit = {},
     showRatings: Boolean = true,
     showSummary: Boolean = true,
     showExtras: Boolean = true,
@@ -108,6 +120,9 @@ internal fun DetailsInfo(
             onRemoveFromMyAnimeList = onRemoveFromMyAnimeList,
             modifier = horizontal.padding(top = 16.dp),
         )
+        if (directors.isNotEmpty()) {
+            DirectorsLine(directors = directors, onOpenPerson = onOpenPerson, modifier = horizontal.padding(top = 24.dp))
+        }
         if (characters is LoadState.Loading || characters.dataOrNull.orEmpty().isNotEmpty()) {
             SkeletonLayout(
                 state = characters,
@@ -115,13 +130,15 @@ internal fun DetailsInfo(
                 error = {},
                 modifier = Modifier.padding(top = 24.dp),
             ) { list ->
-                CharactersRow(characters = list)
+                CharactersRow(characters = list, personOf = { it.voice() }, onOpenPerson = onOpenPerson)
             }
         } else if (!extras?.cast.isNullOrEmpty()) {
             val cast = extras.orEmptyCast()
             CharactersRow(
                 characters = cast,
                 title = stringResource(Res.string.details_cast),
+                personOf = { shown -> extras?.cast?.getOrNull(-shown.id - 1)?.person() },
+                onOpenPerson = onOpenPerson,
                 modifier = Modifier.padding(top = 24.dp),
             )
         }
@@ -140,3 +157,26 @@ private fun TitleExtras?.orEmptyCast(): List<AniListCharacter> =
             voiceActor = member.character?.let { AniListStaff(-(index + 1), it, null) },
         )
     }
+
+private fun AniListCharacter.voice(): Person? =
+    voiceActor?.takeIf { it.id > 0 }?.let { Person(it.name, it.imageUrl, aniListId = it.id, role = PersonRole.VOICE) }
+
+private fun CastMember.person(): Person? =
+    tmdbId?.let { Person(name, photoUrl, tmdbId = it, role = PersonRole.ACTING) }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DirectorsLine(directors: List<Person>, onOpenPerson: (Person) -> Unit, modifier: Modifier = Modifier) {
+    val created = directors.first().role == PersonRole.CREATING
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(if (created) Res.string.details_created_by else Res.string.details_directed_by),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            directors.forEach { person ->
+                AssistChip(onClick = { onOpenPerson(person) }, label = { Text(person.name) })
+            }
+        }
+    }
+}

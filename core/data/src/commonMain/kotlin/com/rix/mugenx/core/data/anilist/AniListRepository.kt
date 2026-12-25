@@ -95,6 +95,8 @@ class AniListRepository(
     suspend fun characters(mediaId: Int): List<AniListCharacter> =
         api.characters(store.data.first().validToken(), mediaId)
 
+    suspend fun directors(mediaId: Int): List<AniListStaff> = api.directors(mediaId)
+
     suspend fun save(mediaId: Int, status: AniListStatus? = null, progress: Int? = null, score: Double? = null): AniListEntry =
         withToken { api.saveEntry(it, mediaId, status, progress, score) }
 

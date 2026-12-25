@@ -44,6 +44,7 @@ sealed interface CatalogDestination {
         val filters: Map<String, Set<String>>,
         val title: String,
         val subtitle: String,
+        val path: List<String> = emptyList(),
     ) : CatalogDestination
 }
 
@@ -61,6 +62,7 @@ internal fun CatalogNode.destination(
             filters = path.fold(emptyMap()) { merged, node -> merged + node.filters },
             title = label,
             subtitle = (parents.map { it.label } + sourceName).joinToString(" · "),
+            path = path.map { it.id },
         )
     }
 }

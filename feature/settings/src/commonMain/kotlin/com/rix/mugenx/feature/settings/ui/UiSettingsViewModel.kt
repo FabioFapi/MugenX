@@ -24,6 +24,7 @@ class UiSettingsViewModel(
     fun setDynamicColor(enabled: Boolean) = settingsRepository.setDynamicColor(enabled)
     fun setDarkMode(option: DarkModeOption) = settingsRepository.setDarkMode(option)
     fun setPureBlack(enabled: Boolean) = settingsRepository.setPureBlack(enabled)
+    fun setExpressiveAvatars(enabled: Boolean) = settingsRepository.setExpressiveAvatars(enabled)
     fun setContentLayout(option: ContentLayoutOption) = settingsRepository.setContentLayout(option)
     fun setConfirmExit(enabled: Boolean) = settingsRepository.setConfirmExit(enabled)
     fun setCloseToTray(enabled: Boolean) = settingsRepository.setCloseToTray(enabled)

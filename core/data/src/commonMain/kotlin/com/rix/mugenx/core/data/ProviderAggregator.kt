@@ -3,6 +3,7 @@ package com.rix.mugenx.core.data
 import com.rix.mugenx.core.providerapi.SearchFilter
 import com.rix.mugenx.core.model.CatalogNode
 import com.rix.mugenx.core.model.HomeSection
+import com.rix.mugenx.core.model.HomeSectionDef
 import com.rix.mugenx.core.model.ProviderCatalog
 import com.rix.mugenx.core.model.MediaDetails
 import com.rix.mugenx.core.model.MediaItem
@@ -37,6 +38,8 @@ import org.jetbrains.compose.resources.getString
  */
 
 private const val CalendarTimeoutMs = 30_000L
+
+private const val MaxCatalogSections = 6
 
 data class ProviderCalendar(
     val providerId: String,
@@ -104,17 +107,24 @@ class ProviderAggregator(
         return provider.search(query)
     }
 
-    fun homeSections(): Flow<List<HomeSection>> = flow {
-        val providers = registry.enabledProvidersFlow().first()
-            .filter { ProviderCapability.HOME_SECTIONS in it.metadata.capabilities }
-        emitAll(homeSectionsAsTheyLoad(providers))
+    suspend fun homeSectionDefs(providerId: String): List<HomeSectionDef> {
+        val provider = homeProvider(providerId) ?: return emptyList()
+        return tryOrNull { provider.homeSections() }.orEmpty().distinctBy { it.id }
     }
+
+    fun homeSections(providerId: String, defs: List<HomeSectionDef>): Flow<List<HomeSection>> = flow {
+        val provider = homeProvider(providerId) ?: return@flow
+        emitAll(homeSectionsAsTheyLoad(provider, defs))
+    }
+
+    private suspend fun homeProvider(providerId: String) = registry.enabledProvidersFlow().first()
+        .firstOrNull { it.metadata.id == providerId && ProviderCapability.HOME_SECTIONS in it.metadata.capabilities }
 
     suspend fun homeCatalogOf(providerId: String): List<MediaItem> = coroutineScope {
         val provider = registry.enabledProvidersFlow().first().firstOrNull { it.metadata.id == providerId }
             ?: return@coroutineScope emptyList()
         if (ProviderCapability.HOME_SECTIONS !in provider.metadata.capabilities) return@coroutineScope emptyList()
-        val defs = runCatching { provider.homeSections() }.getOrDefault(emptyList())
+        val defs = runCatching { provider.homeSections() }.getOrDefault(emptyList()).take(MaxCatalogSections)
         defs.map { def -> async { runCatching { provider.loadHomeSection(def.id, 1).items }.getOrDefault(emptyList()) } }
             .awaitAll()
             .flatten()
@@ -154,7 +164,7 @@ class ProviderAggregator(
     suspend fun loadHomeSectionPage(providerId: String, sectionId: String, page: Int): PagedResult<MediaItem> {
         val provider = registry.all().firstOrNull { it.metadata.id == providerId }
             ?: throw LocalizedException(Res.string.provider_error_unavailable, providerId)
-        return provider.loadHomeSection(sectionId, page)
+        return provider.sectionPage(sectionId, page)
     }
 
     suspend fun loadDetails(item: MediaItem): MediaDetails {

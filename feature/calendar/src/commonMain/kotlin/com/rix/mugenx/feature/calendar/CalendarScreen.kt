@@ -82,6 +82,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -124,7 +125,6 @@ import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.model.ScheduledRelease
 import com.rix.mugenx.core.resources.*
-import com.rix.mugenx.core.ui.component.ErrorState
 import com.rix.mugenx.core.ui.component.ProviderSwitcherButton
 import com.rix.mugenx.core.ui.component.ProviderSwitcherInlineButton
 import com.rix.mugenx.core.ui.component.ProviderSwitcherSheet
@@ -284,7 +284,7 @@ fun CalendarScreen(
         SkeletonLayout(
             state = state,
             placeholder = { placeholderWeek(weekStart, zone) },
-            error = { message -> ErrorState(message = message, onRetry = viewModel::retry, modifier = Modifier.fillMaxSize()) },
+            error = { message -> NoResults(message = message, onRetry = viewModel::retry) },
             modifier = Modifier.fillMaxSize(),
         ) { week ->
             val days = remember(week, onlyMine, followed) {
@@ -301,12 +301,13 @@ fun CalendarScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 if (days.all { it.entries.isEmpty() }) {
                     when {
-                        onlyMine -> EmptyWeek(onlyMine = true, onShowAll = { viewModel.setOnlyMine(false) })
+                        onlyMine -> EmptyWeek(onlyMine = true, onShowAll = { viewModel.setOnlyMine(false) }, onRetry = viewModel::retry)
                         week.derivedFrom != null -> CenteredMessage(
                             title = stringResource(Res.string.calendar_derived_empty_title),
                             hint = stringResource(Res.string.calendar_derived_empty_hint, week.derivedFrom),
+                            action = { RetryButton(viewModel::retry) },
                         )
-                        else -> EmptyWeek(onlyMine = false, onShowAll = {})
+                        else -> EmptyWeek(onlyMine = false, onShowAll = {}, onRetry = viewModel::retry)
                     }
                     return@Column
                 }
@@ -577,22 +578,44 @@ private fun NoCalendarProviders() {
 }
 
 @Composable
-private fun EmptyWeek(onlyMine: Boolean, onShowAll: () -> Unit) {
+private fun EmptyWeek(onlyMine: Boolean, onShowAll: () -> Unit, onRetry: () -> Unit) {
     CenteredMessage(
         title = stringResource(if (onlyMine) Res.string.calendar_empty_mine else Res.string.calendar_empty_week),
-        action = if (onlyMine) ({ TextButton(onClick = onShowAll) { Text(stringResource(Res.string.calendar_show_all)) } }) else null,
+        action = {
+            if (onlyMine) TextButton(onClick = onShowAll) { Text(stringResource(Res.string.calendar_show_all)) } else RetryButton(onRetry)
+        },
     )
 }
 
 @Composable
-private fun CenteredMessage(title: String, hint: String? = null, action: (@Composable () -> Unit)? = null) {
+internal fun NoResults(message: String, onRetry: () -> Unit) {
+    CenteredMessage(
+        title = stringResource(Res.string.calendar_no_results),
+        hint = message,
+        icon = Icons.Rounded.WarningAmber,
+        action = { RetryButton(onRetry) },
+    )
+}
+
+@Composable
+private fun RetryButton(onRetry: () -> Unit) {
+    FilledTonalButton(onClick = onRetry) { Text(stringResource(Res.string.common_retry)) }
+}
+
+@Composable
+private fun CenteredMessage(
+    title: String,
+    hint: String? = null,
+    icon: ImageVector = Icons.Rounded.EventBusy,
+    action: (@Composable () -> Unit)? = null,
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Icon(
-            Icons.Rounded.EventBusy,
+            icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(48.dp),

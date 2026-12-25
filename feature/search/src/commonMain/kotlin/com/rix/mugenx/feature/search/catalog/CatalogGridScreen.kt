@@ -39,7 +39,13 @@ fun CatalogGridScreen(
         key = "catalog-grid/${destination.providerId}/${destination.filters}",
     ) { parametersOf(CatalogGridRef(destination.providerId, destination.filters)) },
 ) {
-    PosterGridPage(title = destination.title, subtitle = destination.subtitle, onBack = onBack, modifier = modifier) {
+    PosterGridPage(
+        title = destination.title,
+        subtitle = destination.subtitle,
+        onBack = onBack,
+        modifier = modifier,
+        actions = { AddToHomeButton(destination.providerId, destination.path) },
+    ) {
         CatalogTitlesGrid(viewModel = viewModel, onItemClick = onNavigateToDetails, modifier = Modifier.fillMaxSize())
     }
 }

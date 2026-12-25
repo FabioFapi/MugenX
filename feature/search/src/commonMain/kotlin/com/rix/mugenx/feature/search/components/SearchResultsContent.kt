@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search.components
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -60,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -148,7 +150,7 @@ internal fun SearchResultsContent(
             ProviderSectionsList(state, posterWidth, actions, first, returnToSeeAll, seeAllFocus, modifier)
         }
         state.showSkeleton -> GridSkeleton(posterWidth, modifier)
-        state.settings.contentLayout == ContentLayoutOption.LIST -> ResultsList(state, actions, first, modifier)
+        state.settings.contentLayout == ContentLayoutOption.LIST -> ResultsList(state, posterWidth, actions, first, modifier)
         else -> ResultsGrid(state, posterWidth, actions, first, modifier)
     }
 }
@@ -171,11 +173,19 @@ private fun ProviderSectionsList(
         bottom = 8.dp,
     )
     val firstRow = state.visibleProviders.firstOrNull { it.status == ProviderStatus.Loaded && it.items.isNotEmpty() }
+    val listState = rememberLazyListState()
+    KeepPeopleInView(state, { !listState.canScrollBackward }) { listState.requestScrollToItem(0) }
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomPadding()),
     ) {
         val top = state.topResult
+        if (state.peopleFirst) {
+            item(key = "people", contentType = "people") {
+                PeopleSection(state, actions, first = if (firstRow == null) first else Modifier)
+            }
+        }
         when {
             top != null -> item(key = "top", contentType = "top") {
                 BestMatchCard(
@@ -228,6 +238,9 @@ private fun ProviderSectionsList(
                     }
                 }
             }
+        }
+        if (state.people.isNotEmpty() && !state.peopleFirst) {
+            item(key = "people", contentType = "people") { PeopleSection(state, actions) }
         }
     }
 }
@@ -325,6 +338,7 @@ private fun ResultsGrid(
     modifier: Modifier = Modifier,
 ) {
     val gridState = rememberLazyGridState()
+    KeepPeopleInView(state, { !gridState.canScrollBackward }) { gridState.requestScrollToItem(0) }
     LoadMoreOnEnd(
         gridState = gridState,
         enabled = state.canLoadMore && !state.fetching,
@@ -339,6 +353,11 @@ private fun ResultsGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (state.peopleFirst) {
+            item(key = "people", span = { GridItemSpan(maxLineSpan) }, contentType = "people") {
+                PeopleSection(state, actions, Modifier.beyondPadding(), if (state.hasAnyItem) Modifier else first)
+            }
+        }
         state.topResult?.let { top ->
             item(key = "top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") {
                 BestMatchCard(top, state.topResultProviderName, onOpen = { actions.onOpenItem(top) }, modifier = first)
@@ -354,6 +373,11 @@ private fun ResultsGrid(
                 ShimmerProvider(enabled = true) { MediaCard(item, onClick = {}) }
             }
         }
+        if (state.people.isNotEmpty() && !state.peopleFirst) {
+            item(key = "people", span = { GridItemSpan(maxLineSpan) }, contentType = "people") {
+                PeopleSection(state, actions, Modifier.beyondPadding())
+            }
+        }
         item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
             LoadMoreFooter(state.fetchingNextPage, state.nextPageError, onRetry = { actions.onRetryLoadMore(null) })
         }
@@ -363,11 +387,13 @@ private fun ResultsGrid(
 @Composable
 private fun ResultsList(
     state: SearchUiState,
+    posterWidth: Dp,
     actions: SearchActions,
     first: Modifier,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
+    KeepPeopleInView(state, { !listState.canScrollBackward }) { listState.requestScrollToItem(0) }
     LoadMoreOnEnd(
         listState = listState,
         enabled = state.canLoadMore && !state.fetching,
@@ -381,6 +407,11 @@ private fun ResultsList(
         contentPadding = PaddingValues(bottom = bottomPadding()),
         verticalArrangement = Arrangement.spacedBy(SegmentGap),
     ) {
+        if (state.peopleFirst) {
+            item(key = "people", contentType = "people") {
+                PeopleSection(state, actions, first = if (state.hasAnyItem) Modifier else first)
+            }
+        }
         state.topResult?.let { top ->
             item(key = "top", contentType = "top") {
                 BestMatchCard(
@@ -398,10 +429,29 @@ private fun ResultsList(
                 MediaListItem(item = item, index = index, count = items.size, onClick = { actions.onOpenItem(item) })
             }
         }
+        if (state.people.isNotEmpty() && !state.peopleFirst) {
+            item(key = "people", contentType = "people") { PeopleSection(state, actions) }
+        }
         item(key = "footer", contentType = "footer") {
             LoadMoreFooter(state.fetchingNextPage || state.fetching, state.nextPageError, onRetry = { actions.onRetryLoadMore(null) })
         }
     }
+}
+
+@Composable
+private fun KeepPeopleInView(state: SearchUiState, atTop: () -> Boolean, toTop: () -> Unit) {
+    val shown = remember { booleanArrayOf(state.peopleFirst) }
+    SideEffect {
+        if (state.peopleFirst && !shown[0] && atTop()) toTop()
+        shown[0] = state.peopleFirst
+    }
+}
+
+private fun Modifier.beyondPadding(): Modifier = layout { measurable, constraints ->
+    val side = SearchHorizontalPadding.roundToPx()
+    val width = constraints.maxWidth + side * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-side, 0) }
 }
 
 @Composable

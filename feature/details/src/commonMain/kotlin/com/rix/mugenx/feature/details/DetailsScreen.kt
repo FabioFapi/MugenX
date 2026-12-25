@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.details
 
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.ui.shortcut.ShortcutHandler
 import com.rix.mugenx.core.ui.shortcut.AppShortcut
 import com.rix.mugenx.core.ui.platform.AppVerticalScrollbar
@@ -152,6 +153,7 @@ fun DetailsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDetails: (MediaItem) -> Unit = {},
+    onOpenPerson: (Person) -> Unit = {},
     viewModel: DetailsViewModel = koinViewModel { parametersOf(item) },
 ) {
     val watchProgress by viewModel.watchProgress.collectAsStateWithLifecycle()
@@ -175,6 +177,7 @@ fun DetailsScreen(
     var showCategories by remember { mutableStateOf(false) }
     val migration by viewModel.migration.collectAsStateWithLifecycle()
     val extras by viewModel.extras.collectAsStateWithLifecycle()
+    val animeDirectors by viewModel.animeDirectors.collectAsStateWithLifecycle()
     val cardArt by viewModel.cardArt.collectAsStateWithLifecycle()
     val tmdbMatch by viewModel.tmdbMatch.collectAsStateWithLifecycle()
     val matchDialog by viewModel.matchDialog.collectAsStateWithLifecycle()
@@ -250,6 +253,8 @@ fun DetailsScreen(
         onSaveMyAnimeList = viewModel::saveMyAnimeList,
         onRemoveFromMyAnimeList = viewModel::removeFromMyAnimeList,
         extras = extras,
+        directors = animeDirectors.ifEmpty { extras?.directors.orEmpty() },
+        onOpenPerson = onOpenPerson,
         cardArt = cardArt,
         onChangeMatch = if (tmdbMatch != TmdbMatchInfo.Disabled) viewModel::openMatchDialog else null,
     )
@@ -320,6 +325,8 @@ fun DetailsScreenContent(
     onSaveMyAnimeList: (status: MyAnimeListStatus?, progress: Int?, score: Int?) -> Unit = { _, _, _ -> },
     onRemoveFromMyAnimeList: () -> Unit = {},
     extras: TitleExtras? = null,
+    directors: List<Person> = emptyList(),
+    onOpenPerson: (Person) -> Unit = {},
     cardArt: CardArt? = null,
     onChangeMatch: (() -> Unit)? = null,
     onRestart: (MediaItem?, Season?) -> Unit = { _, _ -> },
@@ -569,6 +576,8 @@ fun DetailsScreenContent(
                             reviews = reviewsShown,
                             onOpenUrl = onOpenUrl,
                             extras = extras,
+                            directors = directors,
+                            onOpenPerson = onOpenPerson,
                             showSummary = false,
                         )
                         if (reviewsShown == ReviewsState.Loading || (reviewsShown as? ReviewsState.Ready)?.reviews != null) {
@@ -639,6 +648,8 @@ fun DetailsScreenContent(
                                     reviews = reviewsShown,
                                     onOpenUrl = onOpenUrl,
                                     extras = extras,
+                                    directors = directors,
+                                    onOpenPerson = onOpenPerson,
                                 )
                             }
                             if (reviewsShown == ReviewsState.Loading || (reviewsShown as? ReviewsState.Ready)?.reviews != null) {
@@ -727,6 +738,8 @@ fun DetailsScreenContent(
                                 reviews = reviewsShown,
                                 onOpenUrl = onOpenUrl,
                                 extras = extras,
+                                directors = directors,
+                                onOpenPerson = onOpenPerson,
                                 showRatings = false,
                             )
                         }

@@ -24,6 +24,8 @@ import com.rix.mugenx.core.data.update.UpdateManager
 import com.rix.mugenx.core.data.reviews.RatingsRepository
 import com.rix.mugenx.core.data.reviews.TitleReviewsRepository
 import com.rix.mugenx.core.data.metadata.TitleMetadataRepository
+import com.rix.mugenx.core.data.people.PeopleRepository
+import com.rix.mugenx.core.data.people.SourceTitleFinder
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.database.databaseModule
@@ -64,7 +66,10 @@ val dataModule = module {
     singleOf(::AniSkipRepository)
     single { ProviderRegistry(get(), get()) }
     single { ProviderAggregator(get()) }
+    singleOf(::PeopleRepository)
+    singleOf(::SourceTitleFinder)
     single { SelectedSourceRepository(get(), get()) }
+    single { HomeLayoutRepository(get(), get()) }
     single { AutoBackupManager(get<PreferenceStoreFactory>().create(AUTO_BACKUP_STORE_NAME), get(), get(), get()) }
     single { UpdateManager(get(), get(), get(), get(), get()) }
     single { PluginUpdater(get(), get()) }

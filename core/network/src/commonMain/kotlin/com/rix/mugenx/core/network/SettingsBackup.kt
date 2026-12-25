@@ -14,8 +14,9 @@ import kotlinx.serialization.Serializable
 /**
  * Typed, serializable copy of the DataStore preferences used by the full backup. Every value
  * keeps its key and type so it can be written back exactly; unknown types are skipped.
- * Device-specific keys (the player volume; the biometric lock of older versions, still saved on
- * the devices that had it on) are never exported or restored.
+ * Device-specific keys (the player volume; picture-in-picture, which does different things on
+ * phones and computers; the biometric lock of older versions, still saved on the devices that had
+ * it on) are never exported, restored or synced.
  */
 
 @Serializable
@@ -26,7 +27,9 @@ data class SettingsBackupEntry(
     val values: List<String>? = null,
 )
 
-private val DEVICE_SPECIFIC_KEYS = setOf("biometric_lock", "player_volume")
+private val DEVICE_SPECIFIC_KEYS = setOf("biometric_lock", "player_volume", "picture_in_picture")
+
+fun isDeviceSpecificSetting(key: String): Boolean = key in DEVICE_SPECIFIC_KEYS
 
 internal fun Preferences.toBackupEntries(): List<SettingsBackupEntry> =
     asMap().mapNotNull { (key, value) ->

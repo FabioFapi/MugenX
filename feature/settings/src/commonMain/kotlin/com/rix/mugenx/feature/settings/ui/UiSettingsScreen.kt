@@ -41,9 +41,12 @@ import com.rix.mugenx.core.network.DarkModeOption
 import com.rix.mugenx.core.network.PosterSizeOption
 import com.rix.mugenx.core.network.posterSizeFor
 import com.rix.mugenx.core.network.PrimaryColorOption
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.resources.*
+import com.rix.mugenx.core.ui.component.PersonPhoto
 import com.rix.mugenx.core.ui.component.SettingsCard
 import com.rix.mugenx.core.ui.component.SettingsGroup
+import com.rix.mugenx.core.ui.component.SettingsListItem
 import com.rix.mugenx.core.ui.component.SettingsSegmentedItem
 import com.rix.mugenx.core.ui.component.SettingsSwitchItem
 import com.rix.mugenx.feature.settings.SettingsResetAction
@@ -64,7 +67,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Appearance settings: theme mode (system, light, dark), pure black, dynamic color (Android 12+
- * phones only), seed color picker, grid layout, poster size (with a preview) and the behavior of
+ * phones only), seed color picker, the way to the page that arranges Home, grid layout, poster size (with a preview) and the behavior of
  * the app when leaving it (exit confirmation, close to tray on desktop). The header action puts
  * them back to their defaults.
  */
@@ -79,6 +82,7 @@ private fun PosterSizeOption.labelRes(): StringResource = when (this) {
 @Composable
 fun UiSettingsScreen(
     onBack: () -> Unit,
+    onCustomizeHome: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: UiSettingsViewModel = koinViewModel(),
 ) {
@@ -138,6 +142,11 @@ fun UiSettingsScreen(
         }
 
         SettingsGroup(title = stringResource(Res.string.settings_layout)) {
+            SettingsListItem(
+                title = stringResource(Res.string.home_customize),
+                subtitle = stringResource(Res.string.home_customize_summary),
+                onClick = onCustomizeHome,
+            )
             SettingsSwitchItem(
                 title = stringResource(Res.string.settings_grid),
                 subtitle = stringResource(Res.string.settings_grid_summary),
@@ -156,6 +165,13 @@ fun UiSettingsScreen(
                 onSelect = viewModel::setPosterSize,
             )
             SettingsCard { PosterSizePreview(posterSize) }
+            SettingsSwitchItem(
+                title = stringResource(Res.string.settings_expressive_avatars),
+                subtitle = stringResource(Res.string.settings_expressive_avatars_summary),
+                checked = preferences.expressiveAvatars,
+                onCheckedChange = viewModel::setExpressiveAvatars,
+            )
+            SettingsCard { AvatarShapesPreview() }
         }
 
         SettingsGroup(title = stringResource(Res.string.settings_behavior)) {
@@ -212,6 +228,18 @@ internal fun PosterSizePreview(size: PosterSizeOption) {
         }
     }
 }
+
+@Composable
+private fun AvatarShapesPreview() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
+    ) {
+        PreviewPeople.forEach { PersonPhoto(Person(it), size = 56.dp) }
+    }
+}
+
+private val PreviewPeople = listOf("A", "B", "C", "D", "E", "F")
 
 private val PreviewPosterWidth = 100.dp
 private const val PreviewPosterCount = 6

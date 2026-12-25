@@ -89,8 +89,14 @@ class TmdbApi(
     suspend fun search(kind: TmdbKind, query: String, language: String): List<TmdbTitleDto> =
         get<TmdbSearchDto>("search/${kind.path}", "query" to query, "language" to language).results
 
-    suspend fun alternativeTitles(kind: TmdbKind, id: Int): List<String> =
-        get<TmdbAlternativeTitlesDto>("${kind.path}/$id/alternative_titles").names
+    suspend fun searchPeople(query: String, language: String): List<TmdbPersonDto> =
+        get<TmdbPeopleDto>("search/person", "query" to query, "language" to language).results
+
+    suspend fun personCredits(id: Int, language: String): TmdbPersonCreditsDto =
+        get("person/$id/combined_credits", "language" to language)
+
+    suspend fun alternativeTitles(kind: TmdbKind, id: Int, region: String? = null): List<String> =
+        get<TmdbAlternativeTitlesDto>("${kind.path}/$id/alternative_titles").names(region)
 
     suspend fun episodeGroups(id: Int): List<TmdbEpisodeGroupSummaryDto> =
         get<TmdbEpisodeGroupsDto>("tv/$id/episode_groups").results
@@ -259,11 +265,12 @@ private data class TmdbAlternativeTitlesDto(
     val results: List<TmdbAlternativeTitleDto> = emptyList(),
     val titles: List<TmdbAlternativeTitleDto> = emptyList(),
 ) {
-    val names: List<String> get() = (results + titles).map { it.title }
+    fun names(region: String?): List<String> =
+        (results + titles).filter { region == null || it.region.equals(region, ignoreCase = true) }.map { it.title }
 }
 
 @Serializable
-private data class TmdbAlternativeTitleDto(val title: String)
+private data class TmdbAlternativeTitleDto(val title: String, @SerialName("iso_3166_1") val region: String? = null)
 
 @Serializable
 data class TmdbTitleDto(
@@ -289,6 +296,7 @@ data class TmdbTitleDto(
     @SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(),
     val seasons: List<TmdbSeasonSummaryDto> = emptyList(),
     val credits: TmdbCreditsDto? = null,
+    @SerialName("created_by") val createdBy: List<TmdbCrewDto> = emptyList(),
     @SerialName("aggregate_credits") val aggregateCredits: TmdbAggregateCreditsDto? = null,
     val videos: TmdbVideosDto? = null,
     @SerialName("external_ids") val externalIds: TmdbExternalIdsDto? = null,
@@ -304,6 +312,7 @@ data class TmdbTitleDto(
 }
 
 private const val TMDB_ANIMATION = 16
+private val TMDB_TALK = setOf(10763, 10767)
 
 @Serializable
 data class TmdbGenreDto(val id: Int, val name: String = "")
@@ -396,7 +405,58 @@ data class TmdbLogoDto(
 )
 
 @Serializable
-data class TmdbCreditsDto(val cast: List<TmdbCastDto> = emptyList())
+data class TmdbCreditsDto(val cast: List<TmdbCastDto> = emptyList(), val crew: List<TmdbCrewDto> = emptyList())
+
+@Serializable
+data class TmdbCrewDto(
+    val id: Int = 0,
+    val name: String = "",
+    val job: String? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+)
+
+@Serializable
+private data class TmdbPeopleDto(val results: List<TmdbPersonDto> = emptyList())
+
+@Serializable
+data class TmdbPersonDto(
+    val id: Int,
+    val name: String = "",
+    @SerialName("known_for_department") val department: String? = null,
+    val popularity: Double = 0.0,
+    @SerialName("profile_path") val profilePath: String? = null,
+)
+
+@Serializable
+data class TmdbPersonCreditsDto(
+    val cast: List<TmdbPersonCreditDto> = emptyList(),
+    val crew: List<TmdbPersonCreditDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbPersonCreditDto(
+    val id: Int,
+    @SerialName("media_type") val mediaType: String = "movie",
+    val title: String? = null,
+    val name: String? = null,
+    @SerialName("original_title") val originalTitle: String? = null,
+    @SerialName("original_name") val originalName: String? = null,
+    @SerialName("original_language") val originalLanguage: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int = 0,
+    val character: String? = null,
+    val department: String? = null,
+    val job: String? = null,
+) {
+    val names: List<String> get() = listOfNotNull(title, name, originalTitle, originalName).filter { it.isNotBlank() }.distinct()
+    val year: Int? get() = (releaseDate ?: firstAirDate)?.take(4)?.toIntOrNull()
+    val isAnimation: Boolean get() = TMDB_ANIMATION in genreIds
+    val isTalk: Boolean get() = genreIds.any { it in TMDB_TALK }
+}
 
 @Serializable
 data class TmdbCastDto(

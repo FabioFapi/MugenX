@@ -59,7 +59,7 @@ sealed interface AccountResult {
 class SyncManager(
     private val api: SupabaseApi,
     private val store: SyncAccountStore,
-    private val adapters: SyncAdapters,
+    private val adapters: SyncAdapterSource,
     config: SyncConfig = SyncConfig(),
 ) {
     val buildProject: SupabaseProject? = config.buildProject
@@ -223,6 +223,7 @@ class SyncManager(
         var state = store.loadState(account.id)
         val entries = state.entries.toMutableMap()
         var byKind = adapters.all().associateBy { it.kind }
+        entries.keys.removeAll { byKind[it.substringBefore(SEPARATOR)]?.syncs(it.substringAfter(SEPARATOR)) == false }
         val local = mutableMapOf<String, LocalRecord>()
         byKind.values.forEach { adapter -> adapter.localRecords().forEach { local[id(adapter.kind, it.key)] = it } }
         var changed = false
@@ -239,7 +240,7 @@ class SyncManager(
             val (profileRows, otherRows) = rows.partition { it.kind == PROFILE_KIND }
             listOf(profileRows, otherRows).forEach { group ->
                 group.forEach { row ->
-                    val adapter = byKind[row.kind] ?: return@forEach
+                    val adapter = byKind[row.kind]?.takeIf { it.syncs(row.key) } ?: return@forEach
                     val recordId = id(row.kind, row.key)
                     val synced = entries[recordId]
                     val current = local[recordId]

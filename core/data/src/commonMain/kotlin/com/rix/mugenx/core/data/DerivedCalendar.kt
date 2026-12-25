@@ -1,12 +1,9 @@
-package com.rix.mugenx.feature.calendar
+package com.rix.mugenx.core.data
 
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
-import com.rix.mugenx.core.data.ExternalScheduleRepository
-import com.rix.mugenx.core.data.ProviderAggregator
-import com.rix.mugenx.core.data.TitleUpdate
 import com.rix.mugenx.core.model.MediaDetails
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
@@ -30,10 +27,12 @@ import kotlinx.datetime.TimeZone
  *   times) or TMDB (every series, air days), as ratings and reviews are
  *   ([ExternalScheduleRepository]);
  * - the new-episode check of saved titles adds the episodes it found, on the day it found them.
- * Tapping a release opens the title on the source. Catalog and details are cached for the session.
+ * Tapping a release opens the title on the source. Catalog and details are cached for the session;
+ * the details that could not be loaded are asked again only with retryFailed.
  *
  * Every title costs a page of the source and often a TMDB search, heavy work for a TV: the followed
- * ones come first and are shown at once, then the catalog's, fewer at a time.
+ * ones come first and are shown at once, then the catalog's, fewer at a time. [followed] gives only
+ * the first ones, as slowly as the catalog's: Home asks for them while it is loading its own rows.
  */
 class DerivedCalendar(
     private val aggregator: ProviderAggregator,
@@ -50,7 +49,9 @@ class DerivedCalendar(
         toEpochMillis: Long,
         zone: TimeZone,
         language: String,
+        retryFailed: Boolean = false,
     ): Flow<List<ScheduledRelease>> = flow {
+        if (retryFailed) detailsCache.values.removeAll { it == null }
         val window = fromEpochMillis until toEpochMillis
         val series = followedTitles.filter { it.type != MediaType.MOVIE }.distinctBy { it.id }.take(MAX_TITLES)
         val followed = releases(series, FOLLOWED_PARALLEL, window, zone, language)
@@ -63,6 +64,15 @@ class DerivedCalendar(
             .take(MAX_TITLES - series.size)
         emit(withUpdates(followed + releases(others, CATALOG_PARALLEL, window, zone, language), updates, window))
     }
+
+    suspend fun followed(
+        titles: List<MediaItem>,
+        fromEpochMillis: Long,
+        toEpochMillis: Long,
+        zone: TimeZone,
+        language: String,
+    ): List<ScheduledRelease> =
+        releases(titles.filter { it.type != MediaType.MOVIE }.distinctBy { it.id }, CATALOG_PARALLEL, fromEpochMillis until toEpochMillis, zone, language)
 
     private suspend fun catalog(providerId: String): List<MediaItem> = catalogCache[providerId] ?: run {
         val found = withTimeoutOrNull(CATALOG_TIMEOUT_MS) { runCatching { aggregator.homeCatalogOf(providerId) }.getOrNull() }.orEmpty()

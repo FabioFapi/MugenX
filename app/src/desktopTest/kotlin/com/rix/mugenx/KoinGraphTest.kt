@@ -1,5 +1,7 @@
 package com.rix.mugenx
 
+import com.rix.mugenx.feature.person.personFeatureModule
+import com.rix.mugenx.core.model.Person
 import androidx.lifecycle.SavedStateHandle
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.data.dataModule
@@ -20,6 +22,7 @@ import com.rix.mugenx.feature.home.section.SectionRef
 import com.rix.mugenx.feature.library.libraryFeatureModule
 import com.rix.mugenx.feature.search.catalog.CatalogGridRef
 import com.rix.mugenx.feature.search.catalog.CatalogNodeRef
+import com.rix.mugenx.feature.search.catalog.HomeCategoryRef
 import com.rix.mugenx.feature.search.searchFeatureModule
 import com.rix.mugenx.feature.profiles.profilesFeatureModule
 import com.rix.mugenx.feature.settings.settingsFeatureModule
@@ -43,15 +46,18 @@ class KoinGraphTest {
                 networkModule, dataModule, playerModule, watchPartyModule, syncModule,
                 homeFeatureModule, searchFeatureModule, detailsFeatureModule, libraryFeatureModule,
                 downloadsFeatureModule, settingsFeatureModule, calendarFeatureModule, profilesFeatureModule,
+                personFeatureModule,
             )
         }
         all.verify(
             extraTypes = listOf(
                 SavedStateHandle::class,
                 MediaItem::class,
+                Person::class,
                 SectionRef::class,
                 CatalogNodeRef::class,
                 CatalogGridRef::class,
+                HomeCategoryRef::class,
                 UpdateConfig::class,
                 WatchPartyConfig::class,
                 SyncConfig::class,

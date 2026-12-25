@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 /**
  * User preferences stored in DataStore and exposed as a single AppPreferences flow:
  * theme, language, layout, player, subtitles, buffering, DNS, downloads, search and library options.
+ * The Home layout is one preference per source, written by the data layer in its own format.
  * [SettingsRepository.resetSection] puts one settings page back to its defaults.
  */
 
@@ -94,6 +95,7 @@ data class AppPreferences(
     val useDynamicColor: Boolean = false,
     val darkMode: DarkModeOption = DarkModeOption.SYSTEM,
     val usePureBlack: Boolean = false,
+    val expressiveAvatars: Boolean = true,
     val contentLayout: ContentLayoutOption = ContentLayoutOption.GRID,
     val confirmExit: Boolean = false,
     val posterSize: PosterSizeOption? = null,
@@ -122,6 +124,8 @@ data class AppPreferences(
     val myAnimeListAutoProgress: Boolean = true,
     val aniSkipAuto: Boolean = false,
     val homeProviderFilter: String? = null,
+    val homeLayouts: Map<String, String> = emptyMap(),
+    val hiddenHomeRows: Set<String> = emptySet(),
     val searchSuggestions: Boolean = true,
     val searchResultsView: SearchResultsViewOption = SearchResultsViewOption.BY_PROVIDER,
     val searchShowRecentItems: Boolean = true,
@@ -163,6 +167,7 @@ private object Keys {
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val DARK_MODE = stringPreferencesKey("dark_mode")
     val PURE_BLACK = booleanPreferencesKey("pure_black")
+    val EXPRESSIVE_AVATARS = booleanPreferencesKey("expressive_avatars")
     val CONTENT_LAYOUT = stringPreferencesKey("content_layout")
     val CONFIRM_EXIT = booleanPreferencesKey("confirm_exit")
     val POSTER_SIZE = stringPreferencesKey("poster_size")
@@ -196,6 +201,9 @@ private object Keys {
     val MYANIMELIST_AUTO_PROGRESS = booleanPreferencesKey("myanimelist_auto_progress")
     val ANISKIP_AUTO = booleanPreferencesKey("aniskip_auto")
     val HOME_PROVIDER_FILTER = stringPreferencesKey("home_provider_filter")
+    val HIDDEN_HOME_ROWS = stringSetPreferencesKey("hidden_home_rows")
+    const val HOME_LAYOUT_PREFIX = "home_layout/"
+    fun homeLayout(providerId: String) = stringPreferencesKey(HOME_LAYOUT_PREFIX + providerId)
     val SEARCH_SUGGESTIONS = booleanPreferencesKey("search_suggestions")
     val SEARCH_RESULTS_VIEW = stringPreferencesKey("search_results_view")
     val SEARCH_SHOW_RECENT_ITEMS = booleanPreferencesKey("search_show_recent_items")
@@ -224,7 +232,7 @@ private object Keys {
         )
         SettingsSection.APPEARANCE -> listOf(
             DYNAMIC_COLOR, DARK_MODE, PURE_BLACK, CONTENT_LAYOUT, LIBRARY_LAYOUT, CONFIRM_EXIT, POSTER_SIZE, PRIMARY_COLOR,
-            PRIMARY_COLOR_CUSTOM, CLOSE_TO_TRAY,
+            PRIMARY_COLOR_CUSTOM, CLOSE_TO_TRAY, EXPRESSIVE_AVATARS,
         )
         SettingsSection.PLAYER -> listOf(
             RESIZE_MODE, PLAYBACK_SPEED, USE_EXTERNAL_PLAYER, EXTERNAL_PLAYER, BUFFER_SIZE, PREFER_SOFTWARE_DECODING,
@@ -255,6 +263,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     fun setDynamicColor(enabled: Boolean) = edit { it[Keys.DYNAMIC_COLOR] = enabled }
     fun setDarkMode(option: DarkModeOption) = edit { it[Keys.DARK_MODE] = option.name }
     fun setPureBlack(enabled: Boolean) = edit { it[Keys.PURE_BLACK] = enabled }
+    fun setExpressiveAvatars(enabled: Boolean) = edit { it[Keys.EXPRESSIVE_AVATARS] = enabled }
     fun setContentLayout(option: ContentLayoutOption) = edit { it[Keys.CONTENT_LAYOUT] = option.name }
     fun setConfirmExit(enabled: Boolean) = edit { it[Keys.CONFIRM_EXIT] = enabled }
     fun setPosterSize(option: PosterSizeOption) = edit { it[Keys.POSTER_SIZE] = option.name }
@@ -338,6 +347,14 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     fun resetSection(section: SettingsSection) = edit { prefs -> Keys.of(section).forEach { prefs.remove(it) } }
 
+    suspend fun updateHomeLayout(providerId: String, change: (String?) -> String?) {
+        store.edit { it.setOrRemove(Keys.homeLayout(providerId), change(it[Keys.homeLayout(providerId)])) }
+    }
+
+    suspend fun updateHiddenHomeRows(change: (Set<String>) -> Set<String>) {
+        store.edit { it[Keys.HIDDEN_HOME_ROWS] = change(it[Keys.HIDDEN_HOME_ROWS].orEmpty()) }
+    }
+
     private fun edit(block: (MutablePreferences) -> Unit) {
         scope.launch { store.edit(block) }
     }
@@ -360,6 +377,7 @@ private fun Preferences.toAppPreferences() = AppPreferences(
     useDynamicColor = this[Keys.DYNAMIC_COLOR] ?: false,
     darkMode = enum(Keys.DARK_MODE, DarkModeOption.SYSTEM),
     usePureBlack = this[Keys.PURE_BLACK] ?: false,
+    expressiveAvatars = this[Keys.EXPRESSIVE_AVATARS] ?: true,
     contentLayout = enum(Keys.CONTENT_LAYOUT, ContentLayoutOption.GRID),
     confirmExit = this[Keys.CONFIRM_EXIT] ?: false,
     posterSize = this[Keys.POSTER_SIZE]?.let { runCatching { enumValueOf<PosterSizeOption>(it) }.getOrNull() },
@@ -395,6 +413,10 @@ private fun Preferences.toAppPreferences() = AppPreferences(
     myAnimeListAutoProgress = this[Keys.MYANIMELIST_AUTO_PROGRESS] ?: true,
     aniSkipAuto = this[Keys.ANISKIP_AUTO] ?: false,
     homeProviderFilter = this[Keys.HOME_PROVIDER_FILTER],
+    homeLayouts = asMap().entries
+        .filter { (key, value) -> key.name.startsWith(Keys.HOME_LAYOUT_PREFIX) && value is String }
+        .associate { (key, value) -> key.name.removePrefix(Keys.HOME_LAYOUT_PREFIX) to value as String },
+    hiddenHomeRows = this[Keys.HIDDEN_HOME_ROWS] ?: emptySet(),
     searchSuggestions = this[Keys.SEARCH_SUGGESTIONS] ?: true,
     searchResultsView = enum(Keys.SEARCH_RESULTS_VIEW, SearchResultsViewOption.BY_PROVIDER),
     searchShowRecentItems = this[Keys.SEARCH_SHOW_RECENT_ITEMS] ?: true,

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * "See all" page shared by the Home sections and the Search results of one source: a top bar with
- * back button (not on TV), title and optional subtitle, above [content] (usually a [PagedPosterGrid]).
+ * back button (not on TV), title, optional subtitle and [actions], above [content] (usually a [PagedPosterGrid]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +55,7 @@ fun PosterGridPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -82,6 +84,7 @@ fun PosterGridPage(
                     }
                 }
             },
+            actions = actions,
             windowInsets = WindowInsets(0),
         )
         content()

@@ -50,8 +50,11 @@ object TmdbMatching {
     }
 
     fun normalize(title: String): String = buildString {
-        normalizeForSearch(title).forEach { c -> append(if (c.isLetterOrDigit()) c else ' ') }
+        normalizeForSearch(title.halfWidth()).forEach { c -> append(if (c.isLetterOrDigit()) c else ' ') }
     }.split(' ').filter { it.isNotEmpty() && it != "the" && it != "a" }.joinToString(" ")
+
+    private fun String.halfWidth(): String =
+        map { if (it in '\uFF01'..'\uFF5E') it - 0xFEE0 else it }.joinToString("")
 
     fun titleSimilarity(a: String, b: String): Double {
         val x = normalize(a)

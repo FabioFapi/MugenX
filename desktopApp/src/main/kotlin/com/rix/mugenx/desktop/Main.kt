@@ -100,7 +100,8 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
  * Desktop entry point: starts Koin with the shared modules (desktop UpdateConfig: in-app updates
  * of the packaged app, see DesktopAppInstaller), the background schedules, Coil on the
  * app's OkHttp client, the system tray icon (DesktopTray: closing the window hides it there
- * when "close to tray" is on, its menu reopens or quits the app) and one window showing the
+ * when "close to tray" is on, its menu reopens or quits the app; starting the app again shows the
+ * running one, see SingleInstance) and one window showing the
  * shared MugenXRoot. The app language
  * setting changes the JVM default locale and recomposes.
  *
@@ -120,7 +121,10 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     val startLink = DesktopLinks.linkIn(args)
-    if (startLink != null && DesktopLinks.forwardToRunningInstance(startLink)) return
+    if (startLink != null && DesktopLinks.handToSources(startLink)) return
+    val instance = DesktopLinks.instance()
+    if (!instance.claim(startLink ?: SingleInstance.OPEN)) return
+    disableDriverVsyncOnWayland()
     val koin = startKoin {
         modules(
             appModules(
@@ -158,10 +162,11 @@ fun main(args: Array<String>) {
             myAnimeList.isRedirect(link) -> linkScope.launch { myAnimeList.handleRedirect(link) }
             else -> repositoryLinks.handle(link)
         }
-        LinkArrivals.tryEmit(Unit)
+        OpenRequests.tryEmit(Unit)
     }
-    DesktopLinks.startListening(onLink)
-    DesktopLinks.installMacHandler(onLink)
+    val onOpen: () -> Unit = { OpenRequests.tryEmit(Unit) }
+    instance.listen { message -> DesktopLinks.linkIn(arrayOf(message))?.let(onLink) ?: onOpen() }
+    DesktopLinks.installMacHandlers(onLink, onOpen)
     CoroutineScope(Dispatchers.IO).launch { DesktopLinks.registerSchemes() }
     startLink?.let(onLink)
 
@@ -197,6 +202,7 @@ fun main(args: Array<String>) {
             WindowMemory.flush()
         }
         val closeApp: () -> Unit = {
+            instance.stopListening()
             saveWindow()
             val player = koin.get<PlayerController>()
             runBlocking { withTimeoutOrNull(CLOSE_SAVE_TIMEOUT_MS) { runCatching { player.saveProgress() } } }
@@ -296,11 +302,10 @@ fun main(args: Array<String>) {
                 fullscreen.setFullscreen(false)
             }
             LaunchedEffect(Unit) {
-                LinkArrivals.collect {
+                OpenRequests.collect {
                     windowVisible = true
                     windowState.isMinimized = false
-                    window.toFront()
-                    window.requestFocus()
+                    bringToFront(window)
                 }
             }
             setSingletonImageLoaderFactory { context ->
@@ -376,7 +381,7 @@ fun main(args: Array<String>) {
     }
 }
 
-private val LinkArrivals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+private val OpenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
 private const val CLOSE_SAVE_TIMEOUT_MS = 2_000L
 private const val IMAGES_PER_HOST = 12
@@ -388,7 +393,7 @@ private fun imageClient(client: OkHttpClient): OkHttpClient =
 
 private fun isWindowsOs(): Boolean = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
 
-private fun isX11Desktop(): Boolean = !isMacOs() && !isWindowsOs()
+internal fun isX11Desktop(): Boolean = !isMacOs() && !isWindowsOs()
 
 private fun loadAppIcon(): Painter? = runCatching {
     val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("app_icon.png")!!.use { it.readBytes() }

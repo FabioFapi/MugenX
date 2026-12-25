@@ -127,13 +127,12 @@ internal class ApkSourceProvider(
     )
 
     override suspend fun homeSections(): List<HomeSectionDef> = buildList {
-        val name = metadata.displayName
-        add(HomeSectionDef(SECTION_POPULAR, getString(Res.string.apk_section_popular, name)))
-        if (source.supportsLatest) add(HomeSectionDef(SECTION_LATEST, getString(Res.string.apk_section_latest, name)))
+        add(HomeSectionDef(SECTION_POPULAR, getString(Res.string.catalog_popular)))
+        if (source.supportsLatest) add(HomeSectionDef(SECTION_LATEST, getString(Res.string.catalog_latest)))
         val shelves = io { runCatching { source.getFilterList().toHomeShelves() }.getOrDefault(emptyList()) }
         io { runCatching { source.getFilterList().toDubShelf(language) }.getOrNull() }
-            ?.let { add(HomeSectionDef(it.sectionId, getString(Res.string.apk_section_dubbed, name))) }
-        shelves.forEach { shelf -> add(HomeSectionDef(shelf.sectionId, getString(Res.string.apk_section_filter, shelf.label, name))) }
+            ?.let { add(HomeSectionDef(it.sectionId, getString(Res.string.apk_section_dubbed))) }
+        shelves.forEach { shelf -> add(HomeSectionDef(shelf.sectionId, shelf.label)) }
     }
 
     private val shelfPermits = Semaphore(SHELF_REQUESTS)

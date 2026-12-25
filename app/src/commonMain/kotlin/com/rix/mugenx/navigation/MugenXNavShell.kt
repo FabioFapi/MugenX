@@ -1,5 +1,7 @@
 package com.rix.mugenx.navigation
 
+import com.rix.mugenx.feature.person.PersonRoute
+import com.rix.mugenx.core.model.Person
 import androidx.compose.runtime.CompositionLocalProvider
 import com.rix.mugenx.core.player.PlayerController
 import com.rix.mugenx.core.ui.shortcut.LocalShortcutsEnabled
@@ -69,6 +71,8 @@ import com.rix.mugenx.core.ui.navigation.rememberAppEntryDecorators
 import com.rix.mugenx.feature.calendar.CalendarScreen
 import com.rix.mugenx.feature.details.DetailsScreen
 import com.rix.mugenx.feature.home.HomeScreen
+import com.rix.mugenx.feature.home.layout.HomeCategoriesScreen
+import com.rix.mugenx.feature.home.layout.HomeLayoutScreen
 import com.rix.mugenx.feature.home.section.SectionGridScreen
 import com.rix.mugenx.feature.search.SearchScreen
 import com.rix.mugenx.feature.search.catalog.CatalogDestination
@@ -141,6 +145,8 @@ fun MugenXNavShell(
 
     fun openDetails(item: MediaItem) = push(DetailsKey(item))
 
+    fun openPerson(person: Person) = push(PersonKey(person))
+
     fun back() {
         tabSwitch.value = false
         val stack = stacks.getValue(current)
@@ -195,8 +201,15 @@ fun MugenXNavShell(
                 HomeScreen(
                     onNavigateToDetails = ::openDetails,
                     onOpenSection = { section -> push(HomeSectionKey(section.providerId, section.id, section.title)) },
+                    onCustomize = { push(HomeLayoutKey) },
                 )
             }
+        }
+        entry<HomeLayoutKey> {
+            BelowStatusBar { HomeLayoutScreen(onBack = ::back, onAddSection = { push(HomeCategoriesKey(it)) }) }
+        }
+        entry<HomeCategoriesKey> { key ->
+            BelowStatusBar { HomeCategoriesScreen(providerId = key.providerId, onBack = ::back) }
         }
         entry<CalendarKey> {
             BelowStatusBar(edgeToEdge = true) {
@@ -220,6 +233,7 @@ fun MugenXNavShell(
                     onOpenSearch = { query -> push(SearchQueryKey(query.orEmpty())) },
                     onOpen = { push(it.toNavKey()) },
                     onNavigateToDetails = ::openDetails,
+                    onOpenPerson = ::openPerson,
                 )
             }
         }
@@ -240,6 +254,7 @@ fun MugenXNavShell(
                         filters = key.filters.associate { it.filterId to it.optionIds.toSet() },
                         title = key.title,
                         subtitle = key.subtitle,
+                        path = key.path,
                     ),
                     onNavigateToDetails = ::openDetails,
                     onBack = ::back,
@@ -264,12 +279,23 @@ fun MugenXNavShell(
                     onNavigateToDetails = ::openDetails,
                     initialQuery = key.query.takeIf { it.isNotBlank() },
                     autoFocus = key.query.isBlank(),
+                    onOpenPerson = ::openPerson,
                     onNavigateBack = ::back,
                 )
             }
         }
-        entry<SettingsKey> { BelowStatusBar { SettingsScreen(onNavigateToDetails = ::openDetails) } }
-        entry<DetailsKey> { key -> DetailsScreen(item = key.item, onBack = ::back, onOpenDetails = ::openDetails) }
+        entry<SettingsKey> { BelowStatusBar { SettingsScreen(onNavigateToDetails = ::openDetails, onCustomizeHome = { push(HomeLayoutKey) }) } }
+        entry<DetailsKey> { key -> DetailsScreen(item = key.item, onBack = ::back, onOpenDetails = ::openDetails, onOpenPerson = ::openPerson) }
+        entry<PersonKey> { key ->
+            BelowStatusBar {
+                PersonRoute(
+                    person = key.person,
+                    onNavigateToDetails = ::openDetails,
+                    onSearchTitle = { title -> push(SearchQueryKey(title)) },
+                    onBack = ::back,
+                )
+            }
+        }
     }
 
     val entriesByTab = stacks.mapValues { (_, stack) ->
@@ -420,5 +446,6 @@ private fun CatalogDestination.toNavKey(): NavKey = when (this) {
         filters = filters.map { (id, options) -> CatalogFilterArg(id, options.toList()) },
         title = title,
         subtitle = subtitle,
+        path = path,
     )
 }

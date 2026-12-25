@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search.components
 
+import com.rix.mugenx.core.model.Person
 import androidx.compose.runtime.Stable
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
@@ -37,6 +38,7 @@ data class SearchActions(
     val onRetryLoadMore: (String?) -> Unit,
     val onOpenSeeAll: (String) -> Unit,
     val onCloseSeeAll: () -> Unit,
+    val onOpenPerson: (Person) -> Unit,
 ) {
     companion object {
         val Preview = SearchActions(
@@ -45,7 +47,7 @@ data class SearchActions(
             onRequestClear = {}, onConfirmClear = {}, onDismissClear = {}, onSelectType = {},
             onOpenFilters = {}, onToggleDraftProvider = {}, onUpdateDraft = {}, onCloseFilters = {},
             onRetry = {}, onRetryProvider = {}, onLoadMore = {}, onLoadMoreAll = {}, onRetryLoadMore = {},
-            onOpenSeeAll = {}, onCloseSeeAll = {},
+            onOpenSeeAll = {}, onCloseSeeAll = {}, onOpenPerson = {},
         )
     }
 }

@@ -32,6 +32,7 @@ import com.rix.mugenx.core.database.WatchActivityEntity
 import com.rix.mugenx.core.database.WatchlistEntity
 import com.rix.mugenx.core.network.SettingsBackupEntry
 import com.rix.mugenx.core.network.SettingsRepository
+import com.rix.mugenx.core.network.isDeviceSpecificSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -46,6 +47,8 @@ import okio.Path.Companion.toPath
  * payload, own timestamp when the record has one), apply a record coming from the server and
  * delete one. Keys are stable across devices (provider id + item id, url, query…). An account holds
  * all the profiles: the personal records of each one are kinds of their own ([profileKind]).
+ * Records an adapter does not sync ([SyncAdapter.syncs]) are ignored in both directions, and are not
+ * reported as deleted either: another device with an older version may still send them.
  */
 
 data class LocalRecord(val key: String, val payload: JsonElement, val timestamp: Long?)
@@ -57,11 +60,19 @@ interface SyncAdapter {
 
     val clearOnSwitch: Boolean get() = true
 
+    fun syncs(key: String): Boolean = true
+
     suspend fun localRecords(): List<LocalRecord>
 
     suspend fun apply(key: String, payload: JsonElement)
 
     suspend fun delete(key: String)
+}
+
+interface SyncAdapterSource {
+    val changes: Flow<Any?>
+
+    suspend fun all(): List<SyncAdapter>
 }
 
 private class EntityAdapter<T>(
@@ -75,7 +86,10 @@ private class EntityAdapter<T>(
     private val upsert: suspend (T) -> Unit,
     private val remove: suspend (key: String, current: T?) -> Unit,
     override val clearOnSwitch: Boolean = true,
+    private val syncedKeys: (String) -> Boolean = { true },
 ) : SyncAdapter {
+    override fun syncs(key: String): Boolean = syncedKeys(key)
+
     override suspend fun localRecords(): List<LocalRecord> =
         all().map { LocalRecord(keyOf(it), json.encodeToJsonElement(serializer, it), timeOf(it)) }
 
@@ -121,11 +135,11 @@ class SyncAdapters(
     private val settingsRepository: SettingsRepository,
     private val extensionRepository: ExtensionRepository,
     private val pluginLoader: PluginLoader,
-) {
-    suspend fun all(): List<SyncAdapter> = shared + profiles.current().flatMap { personal(it.id) }
+) : SyncAdapterSource {
+    override suspend fun all(): List<SyncAdapter> = shared + profiles.current().flatMap { personal(it.id) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val changes: Flow<Any?>
+    override val changes: Flow<Any?>
         get() = merge(
             merge(*shared.map { it.changes.drop(1) }.toTypedArray()),
             profiles.profiles.map { list -> list.map { it.id } }.distinctUntilChanged().flatMapLatest { ids ->
@@ -169,6 +183,7 @@ class SyncAdapters(
                 upsert = { settingsRepository.importBackupEntries(listOf(it)) },
                 remove = { _, _ -> },
                 clearOnSwitch = false,
+                syncedKeys = { !isDeviceSpecificSetting(it) },
             ),
             PluginAdapter(),
         )

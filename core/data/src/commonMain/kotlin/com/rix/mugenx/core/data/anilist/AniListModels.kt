@@ -59,6 +59,26 @@ enum class AniListCharacterRole(val labelRes: StringResource) {
 
 data class AniListStaff(val id: Int, val name: String, val imageUrl: String?)
 
+data class AniListStaffProfile(
+    val id: Int,
+    val name: String,
+    val imageUrl: String?,
+    val occupations: List<String>,
+    val favourites: Int,
+)
+
+data class AniListStaffCredit(
+    val mediaId: Int,
+    val titles: List<String>,
+    val year: Int?,
+    val isMovie: Boolean,
+    val coverUrl: String?,
+    val averageScore: Int?,
+    val popularity: Int,
+    val staffRoles: Set<String>,
+    val voiced: Boolean,
+)
+
 data class AniListCharacter(
     val id: Int,
     val name: String,

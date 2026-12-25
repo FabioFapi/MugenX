@@ -26,6 +26,7 @@ import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.watchparty.MemberSync
 import com.rix.mugenx.core.watchparty.MemberSyncStatus
 import com.rix.mugenx.core.watchparty.RoomStatus
+import com.rix.mugenx.core.ui.component.avatarShape
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -52,7 +53,7 @@ internal fun avatarHue(name: String): Float {
 internal fun MemberAvatar(name: String, isHost: Boolean, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(modifier = modifier.size(size)) {
         Box(
-            modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color.hsv(avatarHue(name), 0.42f, 0.9f)),
+            modifier = Modifier.fillMaxSize().clip(avatarShape(name)).background(Color.hsv(avatarHue(name), 0.42f, 0.9f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(initialsOf(name), style = MaterialTheme.typography.titleSmall, color = AvatarInk)

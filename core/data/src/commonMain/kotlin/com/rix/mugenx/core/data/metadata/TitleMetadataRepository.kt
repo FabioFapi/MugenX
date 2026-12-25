@@ -15,6 +15,7 @@ import com.rix.mugenx.core.data.tmdb.TmdbKind
 import com.rix.mugenx.core.data.tmdb.TmdbMatching
 import com.rix.mugenx.core.data.tmdb.TmdbSeasonDto
 import com.rix.mugenx.core.data.tmdb.TmdbCastDto
+import com.rix.mugenx.core.data.tmdb.TmdbCrewDto
 import com.rix.mugenx.core.data.tmdb.TmdbEpisodeDto
 import com.rix.mugenx.core.data.tmdb.TmdbTitleDto
 import com.rix.mugenx.core.data.tmdb.TmdbTitleMatcher
@@ -23,6 +24,8 @@ import com.rix.mugenx.core.database.TmdbMatchEntity
 import com.rix.mugenx.core.model.MediaDetails
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
+import com.rix.mugenx.core.model.Person
+import com.rix.mugenx.core.model.PersonRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -58,7 +61,7 @@ import kotlin.math.abs
  * not touched here (TitleReviewsRepository).
  */
 
-data class CastMember(val name: String, val character: String?, val photoUrl: String?)
+data class CastMember(val name: String, val character: String?, val photoUrl: String?, val tmdbId: Int? = null)
 
 data class TitleExtras(
     val tagline: String?,
@@ -67,6 +70,7 @@ data class TitleExtras(
     val ageRating: String?,
     val cast: List<CastMember>,
     val tmdbUrl: String,
+    val directors: List<Person> = emptyList(),
     val logoUrl: String? = null,
     val episodeScores: Map<String, Double> = emptyMap(),
 )
@@ -490,7 +494,8 @@ class TitleMetadataRepository(
             trailerUrl = trailer?.let { "https://www.youtube.com/watch?v=${it.key}" },
             ageRating = age?.takeIf { it.isNotBlank() },
             cast = title.castMembers().take(MAX_CAST)
-                .map { CastMember(it.name, it.character.orBlank(), TmdbImages.profile(it.profilePath)) },
+                .map { CastMember(it.name, it.character.orBlank(), TmdbImages.profile(it.profilePath), it.id.takeIf { id -> id > 0 }) },
+            directors = title.directors(),
             tmdbUrl = "https://www.themoviedb.org/${kind.path}/${title.id}",
             logoUrl = TitleLogo.pick(title.images?.logos.orEmpty(), language, title.originalLanguage),
             episodeScores = episodeScores,
@@ -559,6 +564,17 @@ internal class LruCache<K, V : Any>(private val size: Int) {
         if (map.size > size) map.remove(map.keys.first())
     }
 }
+
+private fun TmdbTitleDto.directors(): List<Person> {
+    val directing = credits?.crew.orEmpty().filter { it.job == "Director" }.map { it.toPerson(PersonRole.DIRECTING) }
+    return createdBy.map { it.toPerson(PersonRole.CREATING) }.ifEmpty { directing }
+        .filter { it.name.isNotBlank() }.distinctBy { it.tmdbId }.take(MAX_DIRECTORS)
+}
+
+private const val MAX_DIRECTORS = 4
+
+private fun TmdbCrewDto.toPerson(role: PersonRole) =
+    Person(name = name, photoUrl = TmdbImages.profile(profilePath), tmdbId = id.takeIf { it > 0 }, role = role)
 
 private fun TmdbTitleDto.castMembers(): List<TmdbCastDto> {
     val all = aggregateCredits?.cast.orEmpty().map { a ->

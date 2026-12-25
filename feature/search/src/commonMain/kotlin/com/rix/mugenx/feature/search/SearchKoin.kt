@@ -5,6 +5,8 @@ import com.rix.mugenx.feature.search.catalog.CatalogGridViewModel
 import com.rix.mugenx.feature.search.catalog.CatalogNodeRef
 import com.rix.mugenx.feature.search.catalog.CatalogNodeViewModel
 import com.rix.mugenx.feature.search.catalog.CatalogViewModel
+import com.rix.mugenx.feature.search.catalog.HomeCategoryRef
+import com.rix.mugenx.feature.search.catalog.HomeCategoryViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -18,4 +20,5 @@ val searchFeatureModule = module {
     viewModelOf(::CatalogViewModel)
     viewModel { (ref: CatalogNodeRef) -> CatalogNodeViewModel(ref, get()) }
     viewModel { (ref: CatalogGridRef) -> CatalogGridViewModel(ref, get()) }
+    viewModel { (ref: HomeCategoryRef) -> HomeCategoryViewModel(ref, get(), get()) }
 }

@@ -8,7 +8,8 @@ Providers decide which titles exist and play them; what you see about a title (b
 description, genres, cast, seasons and episode names, pictures and plots) comes from
 [TMDB](https://www.themoviedb.org) in the app language, whichever provider it is from. The cover is
 the provider's own: TMDB's only stands in for a title whose provider gives none. TMDB never
-adds titles: lists show only what your providers return. Ratings and reviews of anime stay those of
+adds titles: lists show only what your providers return, except the
+[titles of a person](#search-by-person). Ratings and reviews of anime stay those of
 AniList and MyAnimeList. If a title is tied to the wrong TMDB page, open it and choose
 **⋮ › Change TMDB match**: search TMDB and pick the right one, or keep the source's own data. Without
 a TMDB key (builds made from source without `tmdb.apiKey`) the providers' data is shown.
@@ -54,6 +55,24 @@ came from, which is also where a plugin of a repository you removed stays reacha
 
 Installed providers immediately feed Home, Search, Calendar and the details screens.
 
+## Search by person
+
+Search also finds **people** by name or surname: directors, actors, voice actors and writers.
+
+- Open a person to see all their titles, the best known first. The chips show one role at a time
+  (directing, acting, voice acting, writing…), and the page opens on what they are known for.
+- The same page opens from the title details: tap a director, a member of the cast or, for anime, a
+  character to see their Japanese voice actor.
+- This list comes from TMDB (films and series) and AniList (anime), not from your providers, so it can
+  include titles that none of them has. When you choose one, the app looks for it in every enabled
+  source: with one match it opens straight away, with more you choose where, with none you can search
+  by hand under another title.
+
+Every person has a photo shape of their own, the same on every page. For round photos turn off
+**Settings → Appearance → Expressive photo shapes**.
+
+Without a TMDB key only the people and titles of AniList are found.
+
 ## Filters
 
 The filter button next to the search field opens a sheet with the filters of the page:
@@ -91,21 +110,53 @@ On each row of **Installed** (in a repository page or in *Installed plugins*):
 A plugin that could not be loaded at startup (for example after an app update) shows the reason under
 its name.
 
-The Home source is picked from the floating button on Home. When a title's source stops working,
+The Home source is picked from the source button on Home. When a title's source stops working,
 open the title and use **Migrate to another provider** to find it on another source while keeping
 it in your library.
+
+### What Home shows
+
+Home shows the sections of the source you picked, and only that source is asked for them. The first
+ones load at once, the others as you scroll down. Around them are rows made of your own titles, from
+every source; each one appears only when it has something in it:
+
+- **Continue watching**: what you started.
+- **New episodes**: saved series with episodes released since you last opened them. They come from the
+  periodic check (*Library › Updates*), and leave the row when you open the title.
+- **Airing today**: today's episodes of the series you are watching, from the source's calendar or, when
+  it has none, from AniList or TMDB. It covers up to 20 series.
+- **Plan to watch**: the last titles you saved with that status.
+
+### Customize Home
+
+Open the source button on Home and choose **Customize Home** (also in *Settings › Appearance*). There you
+can:
+
+- **Reorder** the rows by dragging their handle; on TV, with the up and down arrows.
+- **Hide** a row with its switch, and **rename** the sections of the source with the pencil.
+- **Add section**: pick any category of the source's catalog, for example a genre or a year. On phones and
+  computers a category open in the catalog also has its own **Add to Home** button.
+- **Reset to defaults** with the button at the top.
+
+Order, names and added sections are kept for each source. Hiding one of your own rows (*Continue
+watching*, *New episodes*, *Airing today*, *Plan to watch*) applies to every source. The choices belong to
+the profile, and are part of backups and Cloud sync.
+
+If an extension update removes a category you added, its row disappears from Home and the page says that
+the source no longer offers it.
 
 ### What Home shows for an Android extension
 
 An Android extension only tells the app a title, a link and a cover for each entry, and usually has
 just two lists (*popular* and *latest*). To give Home more than that, the app reads the filters the
-extension already has and adds a few shelves of its own, such as **Action**, **Comedy** or **Movie**,
-each one ordered by the extension's *popularity* option (or *most viewed*) when it has one. Year,
-score and banner images come from the usual metadata lookup, like for any other source.
+extension already has and adds a few shelves of its own, up to six genres (**Action**, **Comedy**...)
+and **Movie**, each one ordered by the extension's *popularity* option (or *most viewed*) when it has
+one. Year, score and banner images come from the usual metadata lookup, like for any other source.
 
 - Shelves are picked by name from the extension's genre and format filters, in the language the
   extension uses; if it has none that match, Home just shows *Popular* and *Latest*.
-- Each shelf has a **See all** arrow that opens the full list and keeps loading more pages.
+- On phones, tablets and computers, *Popular* is shown as a top 10. Its **See all** arrow, like the one
+  of every other shelf, opens the full list and keeps loading more pages.
 - Home shows the shelves as they load, in the same order, so a slow source does not hold back the
   others.
 

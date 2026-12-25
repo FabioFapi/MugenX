@@ -15,6 +15,7 @@ import com.rix.mugenx.feature.details.detailsFeatureModule
 import com.rix.mugenx.feature.downloads.downloadsFeatureModule
 import com.rix.mugenx.feature.home.homeFeatureModule
 import com.rix.mugenx.feature.library.libraryFeatureModule
+import com.rix.mugenx.feature.person.personFeatureModule
 import com.rix.mugenx.feature.search.searchFeatureModule
 import com.rix.mugenx.feature.profiles.profilesFeatureModule
 import com.rix.mugenx.feature.settings.settingsFeatureModule
@@ -45,6 +46,7 @@ fun appModules(
     homeFeatureModule,
     searchFeatureModule,
     detailsFeatureModule,
+    personFeatureModule,
     libraryFeatureModule,
     calendarFeatureModule,
     downloadsFeatureModule,

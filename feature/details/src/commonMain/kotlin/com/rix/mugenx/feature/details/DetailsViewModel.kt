@@ -1,5 +1,7 @@
 package com.rix.mugenx.feature.details
 
+import com.rix.mugenx.core.model.PersonRole
+import com.rix.mugenx.core.model.Person
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -172,6 +174,9 @@ class DetailsViewModel(
 
     private val _characters = MutableStateFlow<LoadState<List<AniListCharacter>>>(LoadState.Success(emptyList()))
     val characters: StateFlow<LoadState<List<AniListCharacter>>> = _characters.asStateFlow()
+
+    private val _animeDirectors = MutableStateFlow<List<Person>>(emptyList())
+    val animeDirectors: StateFlow<List<Person>> = _animeDirectors.asStateFlow()
 
     private val _reviews = MutableStateFlow<ReviewsState>(ReviewsState.Hidden)
     private var reviewsJob: Job? = null
@@ -378,12 +383,17 @@ class DetailsViewModel(
         val id = details.externalIds.aniList
         if (id == null) {
             _characters.value = LoadState.Success(emptyList())
+            _animeDirectors.value = emptyList()
             return
         }
         viewModelScope.launch {
             _characters.value = LoadState.Loading
             val characters = runCatching { aniListRepository.characters(id) }.getOrDefault(emptyList())
             _characters.value = LoadState.Success(characters)
+        }
+        viewModelScope.launch {
+            _animeDirectors.value = runCatching { aniListRepository.directors(id) }.getOrDefault(emptyList())
+                .map { Person(it.name, it.imageUrl, aniListId = it.id, role = PersonRole.DIRECTING) }
         }
     }
 

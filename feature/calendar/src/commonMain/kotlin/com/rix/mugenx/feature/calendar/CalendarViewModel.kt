@@ -6,13 +6,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rix.mugenx.core.common.firstDayOfWeekIso
 import com.rix.mugenx.core.common.today
 import com.rix.mugenx.core.common.currentLocaleTag
+import com.rix.mugenx.core.data.DerivedCalendar
 import com.rix.mugenx.core.data.ExternalScheduleRepository
 import com.rix.mugenx.core.data.LibraryRepository
 import com.rix.mugenx.core.data.PlaybackProgressRepository
@@ -57,7 +60,9 @@ import kotlinx.datetime.plus
  * publishes none, its calendar fails or is empty for the week, the week is built from the series
  * the user follows on that source and from its catalog, with dates from the plugin, AniList or
  * TMDB ([DerivedCalendar]), so the Calendar works with every source.
- * Calendars already downloaded are kept in memory per source and week.
+ * Calendars already downloaded are kept in memory per source and week. A week that is still loading
+ * after [NO_RESULTS_AFTER_MS] says that nothing was found and offers to try again; the search goes on
+ * and what it finds later takes the place of the message.
  *
  * Also the titles the user follows (highlighted, or the only ones shown with [onlyMine]) and the
  * release reminders.
@@ -164,7 +169,7 @@ class CalendarViewModel(
             ) { start, source, followedList, updates, reload -> LoadRequest(start, source, followedList.toSet(), updates, reload) }
             _schedule.subscriptionCount.map { it > 0 }.distinctUntilChanged()
                 .flatMapLatest { shown -> if (shown) requests else flowOf(null) }
-                .collectLatest { request -> if (request != null && request != completed) load(request) }
+                .collectLatest { request -> if (request != null && request != completed) loadOrWarn(request) }
         }
     }
 
@@ -179,6 +184,13 @@ class CalendarViewModel(
     private var completed: LoadRequest? = null
 
     private var shownInFull: Pair<String, LocalDate>? = null
+
+    private var lastReload = 0
+
+    private suspend fun loadOrWarn(request: LoadRequest) = coroutineScope {
+        launch { _schedule.warnIfStillLoading(NO_RESULTS_AFTER_MS) }
+        load(request)
+    }
 
     private suspend fun load(request: LoadRequest) {
         val source = request.source ?: run {
@@ -203,6 +215,8 @@ class CalendarViewModel(
             val ownReleases = own?.getOrNull().orEmpty()
             val failed = own?.isFailure == true
             val derived = if (ownReleases.isEmpty()) {
+                val retryFailed = request.reload != lastReload
+                lastReload = request.reload
                 derivedCalendar.build(
                     providerId = source.id,
                     followedTitles = request.followed.filter { it.sourceProviderId == source.id },
@@ -211,6 +225,7 @@ class CalendarViewModel(
                     toEpochMillis = to,
                     zone = zone,
                     language = currentLocaleTag(),
+                    retryFailed = retryFailed,
                 )
             } else {
                 flowOf(emptyList())
@@ -233,4 +248,11 @@ class CalendarViewModel(
             _schedule.value = LoadState.Error(UiText.from(e, Res.string.error_network))
         }
     }
+}
+
+internal const val NO_RESULTS_AFTER_MS = 25_000L
+
+internal suspend fun <T> MutableStateFlow<LoadState<T>>.warnIfStillLoading(afterMillis: Long) {
+    delay(afterMillis)
+    compareAndSet(LoadState.Loading, LoadState.Error(UiText.Res(Res.string.calendar_slow_hint)))
 }

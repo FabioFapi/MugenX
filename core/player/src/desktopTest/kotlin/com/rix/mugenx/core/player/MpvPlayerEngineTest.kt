@@ -1,6 +1,8 @@
 package com.rix.mugenx.core.player
 
+import androidx.compose.ui.graphics.toPixelMap
 import com.rix.mugenx.core.network.BufferSizeOption
+import com.rix.mugenx.core.providerapi.SubtitleTrack
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
@@ -10,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -19,6 +22,7 @@ import okhttp3.OkHttpClient
 /**
  * The libmpv engine against a real libmpv: a 3 s clip (frames, duration, real end) and the same
  * clip as AES-128 HLS behind a server that refuses requests without the source's headers.
+ * An HDR clip checks that its colors are converted and that subtitles come back after it.
  * Skipped where libmpv is not installed (`apt install libmpv2`).
  */
 class MpvPlayerEngineTest {
@@ -115,5 +119,39 @@ class MpvPlayerEngineTest {
         val error = withTimeout(30_000) { player.events.filterIsInstance<PlayerEvent.Error>().first() }
         assertTrue(error.message.startsWith("mpv:"), error.message)
         assertEquals(2, requests.count { it.startsWith("missing.m3u8") }, "$requests")
+    }
+
+    @Test
+    fun hdrColorsAreConverted(): Unit = runBlocking<Unit> {
+        val player = engine as? MpvPlayerEngine ?: return@runBlocking println("libmpv not installed: skipped")
+        player.volume = 0f
+        player.load(request(File(dir, "hdr.mp4").absolutePath), 0, playWhenReady = true)
+        withTimeout(10_000) { player.status.first { it == PlaybackStatus.READY } }
+        delay(1_000)
+        if (!player.convertsHdr) return@runBlocking println("gpu filter not available: skipped")
+        val color = assertNotNull(player.frame.value).toPixelMap()[80, 60]
+        assertTrue(color.red > 0.9f && color.green < 0.2f && color.blue < 0.2f, "$color")
+    }
+
+    @Test
+    fun subtitlesAreShownAfterAnHdrVideo(): Unit = runBlocking<Unit> {
+        val player = engine ?: return@runBlocking println("libmpv not installed: skipped")
+        player.volume = 0f
+        player.load(request(File(dir, "hdr.mp4").absolutePath), 0, playWhenReady = true)
+        withTimeout(10_000) { player.status.first { it == PlaybackStatus.READY } }
+        delay(1_000)
+        val subtitles = listOf(SubtitleTrack(File(dir, "black.srt").absolutePath, "en"))
+        player.load(request(File(dir, "black.mp4").absolutePath).copy(subtitles = subtitles), 0, playWhenReady = true)
+        delay(2_000)
+        val pixels = assertNotNull((player as VideoFrameSource).frame.value).toPixelMap()
+        assertTrue((0 until pixels.height).any { y -> (0 until pixels.width).any { x -> pixels[x, y].green > 0.4f } }, "no subtitle drawn")
+    }
+
+    @Test
+    fun theHdrFilterKeepsTheShapeOfTheVideo() {
+        assertEquals(1920 to 1080, MpvPlayerEngine.hdrFilterSize(3840, 2160, sideways = false))
+        assertEquals(1280 to 720, MpvPlayerEngine.hdrFilterSize(1280, 720, sideways = false))
+        assertEquals(1080 to 1920, MpvPlayerEngine.hdrFilterSize(1920, 1080, sideways = true))
+        assertEquals(null, MpvPlayerEngine.hdrFilterSize(0, 0, sideways = false))
     }
 }

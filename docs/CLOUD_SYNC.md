@@ -107,7 +107,7 @@ You can save several accounts, even on different projects; only one is **active*
 | Library (status, date added) and categories | |
 | Playback positions, *Continue watching*, history, watch stats (time per day) | Downloads and cache |
 | Enabled/disabled providers | New-episode check state |
-| Settings (except device ones, like the player volume) | Watch together settings |
+| Settings (except device ones: player volume and picture-in-picture) | Watch together settings |
 | Extension repositories | |
 | Installed plugins, per platform: other devices download them from their repository | |
 | Recent searches and titles opened from search | |

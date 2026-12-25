@@ -2,13 +2,8 @@ package com.rix.mugenx.desktop
 
 import com.rix.mugenx.core.common.AppLog
 import java.awt.Desktop
+import java.awt.desktop.AppReopenedListener
 import java.io.File
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.security.SecureRandom
-import kotlin.concurrent.thread
 
 /**
  * The app's links (mugenx://anilist#access_token=… after the AniList login, mugenx://repo?url=…),
@@ -17,12 +12,15 @@ import kotlin.concurrent.thread
  * - **Registration**: the packaged app registers the mugenx:// and composestream:// schemes for the
  *   current user, so the browser can hand the link back (Windows: HKCU\Software\Classes, no admin
  *   rights; Linux: a .desktop handler with xdg-mime; macOS: CFBundleURLTypes in Info.plist, set at
- *   build time, plus [installMacHandler]). Runs from sources are not registered.
- * - **One instance**: the browser opens a link by starting the app with the link as argument. The
- *   running app listens on a loopback port written, with a random secret, in a file only the user
- *   can read; a second start forwards its link there and exits ([forwardToRunningInstance]).
+ *   build time, plus [installMacHandlers]). Runs from sources are not registered.
+ *   An AppImage registers its own file: the launcher inside is in a folder that lasts as long as
+ *   the app is open. APPIMAGE alone is not enough, since it is inherited from other AppImages.
+ * - **One instance**: the browser opens a link by starting the app with the link as argument, which
+ *   [SingleInstance] hands to the app already running. Runs from sources are an instance of their
+ *   own, next to the installed app, and get the links first ([sourcesInstance]). macOS never starts
+ *   a second app: it reports the link, or the click on the Dock icon, to the running one.
  */
-object DesktopLinks {
+internal object DesktopLinks {
     private val SCHEMES = listOf("mugenx", "composestream")
     private const val APP_DIR_NAME = "MugenX"
     private const val TAG = "DesktopLinks"
@@ -35,52 +33,22 @@ object DesktopLinks {
     fun linkIn(args: Array<String>): String? =
         args.firstOrNull { arg -> SCHEMES.any { arg.startsWith("$it://", ignoreCase = true) } }
 
-    fun forwardToRunningInstance(link: String): Boolean = runCatching {
-        val (port, secret) = endpointFile().readLines().let { it[0].trim().toInt() to it[1].trim() }
-        Socket().use { socket ->
-            socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 2_000)
-            socket.getOutputStream().bufferedWriter().apply {
-                write(secret); newLine()
-                write(link); newLine()
-                flush()
-            }
-        }
-        true
-    }.getOrDefault(false)
+    fun instance(): SingleInstance = if (appPath != null) SingleInstance(dataDir(), "app") else sourcesInstance()
 
-    fun startListening(onLink: (String) -> Unit) {
-        runCatching {
-            val secret = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-            val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
-            endpointFile().apply {
-                parentFile.mkdirs()
-                writeText("${server.localPort}\n$secret\n")
-                setReadable(false, false)
-                setReadable(true, true)
-                deleteOnExit()
-            }
-            thread(isDaemon = true, name = "mugenx-links") {
-                while (true) {
-                    val socket = runCatching { server.accept() }.getOrNull() ?: break
-                    socket.use {
-                        it.soTimeout = 2_000
-                        val lines = runCatching { it.getInputStream().bufferedReader().readLines() }.getOrDefault(emptyList())
-                        if (lines.size >= 2 && lines[0] == secret) linkIn(arrayOf(lines[1]))?.let(onLink)
-                    }
-                }
-            }
-        }.onFailure { AppLog.w(TAG, "link listener not started", it) }
-    }
+    fun handToSources(link: String): Boolean = appPath != null && sourcesInstance().send(link)
 
-    fun installMacHandler(onLink: (String) -> Unit) {
+    private fun sourcesInstance() = SingleInstance(dataDir(), "app-dev")
+
+    fun installMacHandlers(onLink: (String) -> Unit, onReopen: () -> Unit) {
         if (!isMac) return
         runCatching {
             Desktop.getDesktop().setOpenURIHandler { event -> linkIn(arrayOf(event.uri.toString()))?.let(onLink) }
         }
+        runCatching { Desktop.getDesktop().addAppEventListener(AppReopenedListener { onReopen() }) }
     }
 
     fun registerSchemes() {
-        val exe = appPath ?: return
+        val exe = registeredPath(appPath ?: return, System.getenv("APPIMAGE"), System.getenv("APPDIR"))
         val marker = File(dataDir(), "url-schemes.registered")
         if (marker.isFile && marker.readText() == exe) return
         val done = when {
@@ -89,6 +57,11 @@ object DesktopLinks {
             else -> registerLinux(exe)
         }
         if (done) runCatching { marker.parentFile.mkdirs(); marker.writeText(exe) }
+    }
+
+    internal fun registeredPath(launcher: String, appImage: String?, mountDir: String?): String {
+        val fromAppImage = !appImage.isNullOrBlank() && !mountDir.isNullOrBlank() && launcher.startsWith("$mountDir/")
+        return if (fromAppImage) appImage else launcher
     }
 
     private fun registerWindows(exe: String): Boolean = runCatching {
@@ -135,8 +108,6 @@ object DesktopLinks {
         process.inputStream.readBytes()
         return process.waitFor() == 0
     }
-
-    private fun endpointFile() = File(dataDir(), "instance.lock")
 
     private fun dataDir(): File {
         val home = File(System.getProperty("user.home"))

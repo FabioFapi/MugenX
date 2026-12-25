@@ -53,10 +53,10 @@ class ApkFiltersTest {
     @Test
     fun `gli scaffali della Home sono i generi noti, non i primi della lista`() {
         val shelves = AnimeFilterList(Genres(*siteGenres), Kind("TV", "Movie", "OVA")).toHomeShelves()
-        assertEquals(listOf("Action", "Comedy", "Romance", "Movie"), shelves.map { it.label })
+        assertEquals(listOf("Action", "Comedy", "Romance", "Fantasy", "Adventure", "Drama", "Movie"), shelves.map { it.label })
         assertEquals(
             listOf(mapOf("f0" to setOf("0")), mapOf("f0" to setOf("4")), mapOf("f0" to setOf("8")), mapOf("f1" to setOf("2"))),
-            shelves.map { it.filters },
+            (shelves.take(3) + shelves.last()).map { it.filters },
         )
     }
 
@@ -93,7 +93,16 @@ class ApkFiltersTest {
     @Test
     fun `i nomi di un'altra lingua valgono come quelli inglesi`() {
         val shelves = AnimeFilterList(Genres("Azione", "Avventura", "Commedia", "Dramma", "Ecchi", "Harem", "Isekai", "Mecha"), Kind("TV", "Film")).toHomeShelves()
-        assertEquals(listOf("Azione", "Commedia", "Avventura", "Film"), shelves.map { it.label })
+        assertEquals(listOf("Azione", "Commedia", "Avventura", "Dramma", "Film"), shelves.map { it.label })
+    }
+
+    @Test
+    fun `i generi vengono anche da un menu a scelta singola`() {
+        class GenreMenu : AnimeFilter.Select<String>("Genre", arrayOf("All", *siteGenres))
+        class Year : AnimeFilter.Select<String>("Year", arrayOf("All", *(1980..2026).map { "$it" }.toTypedArray()))
+        val shelves = AnimeFilterList(Year(), GenreMenu()).toHomeShelves(maxGenres = 2)
+        assertEquals(listOf("Action", "Comedy"), shelves.map { it.label })
+        assertEquals(mapOf("f1" to setOf("1")), shelves.first().filters)
     }
 
     @Test

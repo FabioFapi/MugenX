@@ -60,6 +60,7 @@ import com.rix.mugenx.core.data.catalogPath
 import com.rix.mugenx.core.data.mergedFilters
 import com.rix.mugenx.core.model.CatalogNode
 import com.rix.mugenx.core.model.MediaItem
+import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.component.ProviderSwitcherInlineButton
 import com.rix.mugenx.core.ui.component.shelfCardWidth
@@ -68,14 +69,14 @@ import com.rix.mugenx.core.ui.platform.PlatformBackHandler
 import com.rix.mugenx.core.ui.platform.SearchShortcut
 import com.rix.mugenx.feature.search.SearchUiState
 import com.rix.mugenx.feature.search.SearchViewModel
-import com.rix.mugenx.feature.search.components.ConfirmClearDialog
 import com.rix.mugenx.feature.search.components.DesktopSearchField
 import com.rix.mugenx.feature.search.components.SearchActions
-import com.rix.mugenx.feature.search.components.SearchFiltersSheet
 import com.rix.mugenx.feature.search.components.SearchResultsContent
 import com.rix.mugenx.feature.search.components.SearchTypeChips
 import com.rix.mugenx.feature.search.components.SeeAllScreen
+import com.rix.mugenx.feature.search.SearchDialogs
 import com.rix.mugenx.feature.search.rememberSearchActions
+import com.rix.mugenx.feature.search.untilPeople
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -91,13 +92,14 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun DesktopCatalogScreen(
     viewModel: CatalogViewModel,
     onNavigateToDetails: (MediaItem) -> Unit,
+    onOpenPerson: (Person) -> Unit,
     onOpenSourceSwitcher: () -> Unit,
     modifier: Modifier = Modifier,
     searchViewModel: SearchViewModel = koinViewModel(),
 ) {
     val catalogState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
-    val actions = rememberSearchActions(searchViewModel, onNavigateToDetails, onNavigateBack = {})
+    val actions = rememberSearchActions(searchViewModel, onNavigateToDetails, onNavigateBack = {}, onOpenPerson = onOpenPerson)
     val fieldFocus = remember { FocusRequester() }
 
     var fieldFocusedOnce by rememberSaveable { mutableStateOf(false) }
@@ -181,8 +183,7 @@ internal fun DesktopCatalogScreen(
         }
     }
 
-    searchState.filterDraft?.let { SearchFiltersSheet(draft = it, providers = searchState.searchableProviders, actions = actions) }
-    searchState.pendingClear?.let { ConfirmClearDialog(target = it, actions = actions) }
+    SearchDialogs(state = searchState, actions = actions)
 }
 
 private val PagePadding = 24.dp
@@ -306,14 +307,17 @@ internal fun CategorySide(
             modifier = Modifier.fillMaxSize(),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(breadcrumb, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                        Text(breadcrumb, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                    if (filters.isNotEmpty()) AddToHomeButton(providerId, path.map { it.id }, labelled = true)
                 }
                 SubcategoryChips(path = path, onSelect = onSelect, singleRow = false)
             }
@@ -398,7 +402,7 @@ private fun SearchSide(state: SearchUiState, actions: SearchActions, onClose: ()
             )
         }
         SearchResultsContent(
-            state = state,
+            state = remember(state) { state.untilPeople() },
             posterWidth = shelfCardWidth(),
             actions = actions,
             modifier = Modifier.weight(1f).padding(horizontal = PagePadding - 16.dp),

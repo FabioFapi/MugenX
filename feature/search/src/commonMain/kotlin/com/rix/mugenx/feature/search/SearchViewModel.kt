@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search
 
+import com.rix.mugenx.core.data.people.PeopleRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.text.input.TextFieldState
@@ -30,12 +31,15 @@ import kotlinx.coroutines.launch
  * is the only input for typing, while submitting, picking from the history or going back write the
  * text into it. Background work runs in named slots (suggestions, the search, the paging of each
  * provider): starting a slot cancels what was running there, and results of a search that is no
- * longer on screen are ignored through its serial. Also manages history, recent items and filters.
+ * longer on screen are ignored through its serial. The results wait a moment for the people of the
+ * search, so that these do not come later and move what is being clicked. Also manages history, recent items and filters.
  */
 
 private const val SUGGESTIONS_DEBOUNCE_MS = 300L
+private const val PEOPLE_HEAD_START_MS = 800L
 private const val SLOT_SUGGEST = "suggest"
 private const val SLOT_SEARCH = "search"
+private const val SLOT_PEOPLE = "people"
 private fun pagingSlot(providerId: String) = "page:$providerId"
 
 class SearchViewModel(
@@ -43,6 +47,7 @@ class SearchViewModel(
     private val searchHistoryRepository: SearchHistoryRepository,
     private val recentItemsRepository: RecentSearchItemsRepository,
     private val settingsRepository: SettingsRepository,
+    private val people: PeopleRepository,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(SearchUiState().withPreferences(settingsRepository.preferences.value))
@@ -108,6 +113,10 @@ class SearchViewModel(
         if (trimmed.length < MIN_SUGGESTION_QUERY_LENGTH) {
             state.update { it.copy(suggestions = null) }
             return
+        }
+        tasks.run(SLOT_PEOPLE) {
+            delay(SUGGESTIONS_DEBOUNCE_MS)
+            people.warmUp(trimmed)
         }
         if (!current.settings.suggestionsEnabled) {
             state.update { it.copy(suggestions = SearchSuggestions(query, buildSuggestionTexts(query, it.history, emptyList()))) }
@@ -189,11 +198,12 @@ class SearchViewModel(
         val mustFetch = waitingFor.isEmpty() || pending.isNotEmpty()
 
         val launched = current.launching(text, origin, start, fetching = mustFetch)
-        state.value = launched
+        state.value = launched.copy(peopleLoading = true, peopleAwaited = true)
         showInField(text)
+        val serial = launched.lastSerial
+        searchPeople(text, serial)
         if (!mustFetch) return
 
-        val serial = launched.lastSerial
         tasks.run(SLOT_SEARCH) {
             aggregator.searchAll(SearchQuery(text), toAsk, filtersByProvider).collect { result ->
                 state.update { if (it.owns(serial)) it.copy(providers = it.providers.withFirstPage(result)) else it }
@@ -206,6 +216,16 @@ class SearchViewModel(
                 )
             }
         }
+    }
+
+    private fun searchPeople(text: String, serial: Long) = tasks.run(SLOT_PEOPLE) {
+        val headStart = launch {
+            delay(PEOPLE_HEAD_START_MS)
+            state.update { if (it.owns(serial)) it.copy(peopleAwaited = false) else it }
+        }
+        val found = people.search(text)
+        headStart.cancel()
+        state.update { if (it.owns(serial)) it.withPeople(found) else it }
     }
 
     fun retryProvider(providerId: String) {

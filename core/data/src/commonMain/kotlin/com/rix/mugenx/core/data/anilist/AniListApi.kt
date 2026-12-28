@@ -205,6 +205,49 @@ class AniListApi(
         return result
     }
 
+    suspend fun airingAnime(fromSeconds: Long, toSeconds: Long): List<AniListScheduled> {
+        val result = mutableListOf<AniListScheduled>()
+        for (page in 1..MAX_AIRING_PAGES) {
+            val data = query(
+                null,
+                """
+                query(${'$'}from: Int, ${'$'}to: Int, ${'$'}page: Int) {
+                  Page(page: ${'$'}page, perPage: $PAGE_SIZE) {
+                    pageInfo { hasNextPage }
+                    airingSchedules(airingAt_greater: ${'$'}from, airingAt_lesser: ${'$'}to, sort: TIME) {
+                      airingAt episode
+                      media { id isAdult popularity seasonYear startDate { year } title { english romaji native } synonyms }
+                    }
+                  }
+                }
+                """,
+                buildJsonObject {
+                    put("from", fromSeconds - 1)
+                    put("to", toSeconds)
+                    put("page", page)
+                },
+                background = true,
+            ).obj("Page")
+            data?.array("airingSchedules").orEmpty().forEach { node ->
+                val airing = node as? JsonObject ?: return@forEach
+                val media = airing.obj("media") ?: return@forEach
+                if (media.str("isAdult") == "true") return@forEach
+                val title = media.obj("title")
+                result += AniListScheduled(
+                    mediaId = media.int("id") ?: return@forEach,
+                    titles = listOfNotNull(title?.str("english"), title?.str("romaji"), title?.str("native")).filter { it.isNotBlank() }.distinct(),
+                    synonyms = media.array("synonyms").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.filter { it.isNotBlank() },
+                    year = media.int("seasonYear") ?: media.obj("startDate")?.int("year"),
+                    popularity = media.int("popularity") ?: 0,
+                    airingAtSeconds = airing.int("airingAt")?.toLong() ?: return@forEach,
+                    episode = airing.int("episode"),
+                )
+            }
+            if (data?.obj("pageInfo")?.str("hasNextPage") != "true") break
+        }
+        return result
+    }
+
     suspend fun searchScores(queries: List<String>, perQuery: Int = 5): List<List<AniListScoreCandidate>> {
         if (queries.isEmpty()) return emptyList()
         val params = queries.indices.joinToString(", ") { "${'$'}q$it: String" }
@@ -532,6 +575,7 @@ class AniListApi(
         const val MAX_FOREGROUND_WAIT_MS = 15_000L
         const val PAGE_SIZE = 50
         const val MAX_SCHEDULE_PAGES = 4
+        const val MAX_AIRING_PAGES = 6
         const val STAFF_PAGES_PER_REQUEST = 4
         const val MAX_STAFF_PAGES = 8
         val DIRECTOR_ROLES = setOf("Director", "Chief Director", "Series Director")

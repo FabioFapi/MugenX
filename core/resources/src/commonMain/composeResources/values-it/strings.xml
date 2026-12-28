@@ -594,9 +594,9 @@
     <string name="calendar_no_results">Nessun risultato trovato</string>
     <string name="calendar_slow_hint">La sorgente ci mette troppo a rispondere. Se arriva qualcosa, comparirà qui.</string>
     <string name="calendar_show_all">Mostra tutte</string>
-    <string name="calendar_derived_note">%1$s non pubblica un calendario: qui vedi le uscite delle serie che segui e di quelle nella sua Home, con le date della sorgente, di AniList o di TMDB.</string>
+    <string name="calendar_derived_note">%1$s non pubblica un calendario: qui vedi gli anime della settimana trovati nel suo catalogo, le serie che segui e quelle nella sua Home, con le date della sorgente, di AniList o di TMDB. La sorgente può aggiungere un episodio dopo l'orario indicato.</string>
     <string name="calendar_derived_empty_title">Nessuna uscita trovata questa settimana</string>
-    <string name="calendar_derived_empty_hint">%1$s non pubblica un calendario e per questa settimana non è stata trovata nessuna uscita delle sue serie (quelle che segui o nella sua Home) su AniList o TMDB.</string>
+    <string name="calendar_derived_empty_hint">%1$s non pubblica un calendario e per questa settimana non è stata trovata nessuna uscita delle sue serie su AniList o TMDB.</string>
     <string name="reminder_channel_name">Promemoria uscite</string>
     <string name="reminder_notification_title">È uscito un nuovo episodio</string>
     <string name="reminder_notification_text">%1$s · %2$s</string>

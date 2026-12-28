@@ -19,6 +19,7 @@
 - Android: new episodes are also found by the background check when the app is closed. Before, it could run before the extensions were ready and find nothing.
 - Android: the Cast button in the player no longer closes the app.
 - Android: scanning the QR code to connect a TV no longer closes the app.
+- Calendar: anime sources that publish no calendar now show the anime of the week found in their catalog, not only the ones you follow or on their Home, with the airing time.
 - Settings, About: the new What's new page lists the changes of every version, and the privacy policy says what stays on the device and which services the app talks to.
 - Settings, About: who created the app, with links to the source code on GitHub, the contributors and the license.
 - Title data: what the app keeps from TMDB takes less than half the space.

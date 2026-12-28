@@ -87,6 +87,16 @@ data class AniListCharacter(
     val voiceActor: AniListStaff?,
 )
 
+data class AniListScheduled(
+    val mediaId: Int,
+    val titles: List<String>,
+    val synonyms: List<String>,
+    val year: Int?,
+    val popularity: Int,
+    val airingAtSeconds: Long,
+    val episode: Int?,
+)
+
 data class AniListAiring(val mediaId: Int, val malId: Int?, val airingAtSeconds: Long, val episode: Int?)
 
 data class AniListTitles(

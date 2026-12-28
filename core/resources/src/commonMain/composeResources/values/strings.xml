@@ -604,9 +604,9 @@
     <string name="calendar_no_results">No results found</string>
     <string name="calendar_slow_hint">The source is taking too long to answer. If something arrives, it will appear here.</string>
     <string name="calendar_show_all">Show all</string>
-    <string name="calendar_derived_note">%1$s publishes no calendar: these releases come from the shows you follow and the ones on its Home, with dates from the source, AniList or TMDB.</string>
+    <string name="calendar_derived_note">%1$s publishes no calendar: here are the week's anime found in its catalog, the shows you follow and the ones on its Home, with dates from the source, AniList or TMDB. The source may add an episode later than the time shown.</string>
     <string name="calendar_derived_empty_title">No releases found this week</string>
-    <string name="calendar_derived_empty_hint">%1$s publishes no calendar, and no release of its shows (the ones you follow or on its Home) was found for this week on AniList or TMDB.</string>
+    <string name="calendar_derived_empty_hint">%1$s publishes no calendar, and no release of its shows was found for this week on AniList or TMDB.</string>
     <string name="reminder_channel_name">Release reminders</string>
     <string name="reminder_notification_title">A new episode is out</string>
     <string name="reminder_notification_text">%1$s · %2$s</string>

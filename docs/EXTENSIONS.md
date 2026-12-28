@@ -55,6 +55,12 @@ came from, which is also where a plugin of a repository you removed stays reacha
 
 Installed providers immediately feed Home, Search, Calendar and the details screens.
 
+When a source publishes no calendar, the app builds one from the series you follow and the ones on the
+source's Home. For an anime source it also takes from AniList what airs in the week and looks for it in
+the source: the first time the week fills up over some seconds, then what was found is remembered. The
+times are those of the original broadcast, so the source may add the episode later, and dubbed versions
+are not listed.
+
 ## Search by person
 
 Search also finds **people** by name or surname: directors, actors, voice actors and writers.

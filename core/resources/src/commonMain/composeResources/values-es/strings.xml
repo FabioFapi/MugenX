@@ -595,9 +595,9 @@
     <string name="calendar_no_results">No se encontraron resultados</string>
     <string name="calendar_slow_hint">La fuente tarda demasiado en responder. Si llega algo, aparecerá aquí.</string>
     <string name="calendar_show_all">Mostrar todo</string>
-    <string name="calendar_derived_note">%1$s no publica calendario: estos estrenos proceden de las series que sigues y de las de su Inicio, con fechas de la fuente, de AniList o de TMDB.</string>
+    <string name="calendar_derived_note">%1$s no publica calendario: aquí ves los anime de la semana encontrados en su catálogo, las series que sigues y las de su Inicio, con fechas de la fuente, de AniList o de TMDB. La fuente puede añadir un episodio después de la hora indicada.</string>
     <string name="calendar_derived_empty_title">No se encontraron estrenos esta semana</string>
-    <string name="calendar_derived_empty_hint">%1$s no publica calendario, y no se encontró en AniList ni en TMDB ningún estreno de sus series (las que sigues o las de su Inicio) para esta semana.</string>
+    <string name="calendar_derived_empty_hint">%1$s no publica calendario, y no se encontró en AniList ni en TMDB ningún estreno de sus series para esta semana.</string>
     <string name="reminder_channel_name">Recordatorios de estrenos</string>
     <string name="reminder_notification_title">Ha salido un episodio nuevo</string>
     <string name="reminder_notification_text">%1$s · %2$s</string>

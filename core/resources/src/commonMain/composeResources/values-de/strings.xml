@@ -595,9 +595,9 @@
     <string name="calendar_no_results">Keine Ergebnisse gefunden</string>
     <string name="calendar_slow_hint">Die Quelle braucht zu lange für eine Antwort. Falls noch etwas kommt, erscheint es hier.</string>
     <string name="calendar_show_all">Alle anzeigen</string>
-    <string name="calendar_derived_note">%1$s veröffentlicht keinen Kalender: diese Veröffentlichungen stammen von den Serien, denen du folgst, und denen auf seiner Startseite, mit Daten der Quelle, von AniList oder TMDB.</string>
+    <string name="calendar_derived_note">%1$s veröffentlicht keinen Kalender: hier siehst du die Anime der Woche aus seinem Katalog, die Serien, denen du folgst, und die auf seiner Startseite, mit Daten der Quelle, von AniList oder TMDB. Die Quelle kann eine Folge später als angegeben hinzufügen.</string>
     <string name="calendar_derived_empty_title">Diese Woche keine Veröffentlichungen gefunden</string>
-    <string name="calendar_derived_empty_hint">%1$s veröffentlicht keinen Kalender, und für seine Serien (denen du folgst oder auf seiner Startseite) wurde diese Woche auf AniList oder TMDB keine Veröffentlichung gefunden.</string>
+    <string name="calendar_derived_empty_hint">%1$s veröffentlicht keinen Kalender, und für seine Serien wurde diese Woche auf AniList oder TMDB keine Veröffentlichung gefunden.</string>
     <string name="reminder_channel_name">Erinnerungen an Veröffentlichungen</string>
     <string name="reminder_notification_title">Eine neue Folge ist da</string>
     <string name="reminder_notification_text">%1$s · %2$s</string>

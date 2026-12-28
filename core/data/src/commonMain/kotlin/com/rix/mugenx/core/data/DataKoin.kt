@@ -77,7 +77,8 @@ val dataModule = module {
     single { JikanApi(get(), get()) }
     single { TitleReviewsRepository(get(), get(), get(), get(), get()) }
     single { TitleMetadataRepository(get(), get(), get()) }
-    single { ExternalScheduleRepository(get(), get()) }
+    single { AiringAnimeRepository(get(), get<PreferenceStoreFactory>().create(AiringAnimeRepository.STORE_NAME)) }
+    single { ExternalScheduleRepository(get(), get(), get()) }
     single { AniSkipApi(get(), get()) }
     singleOf(::AniSkipRepository)
     single { ProviderRegistry(get(), get(), get()) }

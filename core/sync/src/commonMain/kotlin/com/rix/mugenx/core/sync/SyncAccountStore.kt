@@ -13,32 +13,48 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okio.Path
 import okio.buffer
 import okio.use
 
 /**
  * The cloud accounts saved on this device and which one is active, in a DataStore of their own
  * (device-specific, never part of backups or of the sync itself). Each account keeps its session
- * tokens; a null session means the user must sign in again. The per-account sync state (what was
- * last exchanged with the server) lives in a JSON file under AppPaths.files/sync.
+ * tokens or, for a WebDAV server, its password; without them the user must sign in again. The
+ * per-account sync state (what was last exchanged) and, for WebDAV and Google Drive, the merged records of all the
+ * devices live in JSON files under AppPaths.files/sync.
  */
 
 const val SYNC_STORE_NAME = "cloud_sync"
 
+private const val GOOGLE_DRIVE_URL = "https://drive.google.com"
+
 @Serializable
 data class SyncAccount(
-    val project: SupabaseProject,
+    val project: SupabaseProject? = null,
     val userId: String,
     val email: String,
     val session: SupabaseSession? = null,
     val lastSyncAtEpochMillis: Long? = null,
     val lastError: String? = null,
+    val webDav: WebDavServer? = null,
+    val googleDrive: GoogleDriveLogin? = null,
 ) {
-    val id: String get() = accountId(project.url, userId)
-    val needsSignIn: Boolean get() = session == null
+    val address: String get() = project?.url ?: webDav?.url ?: GOOGLE_DRIVE_URL
+    val id: String get() = accountId(address, userId)
+    val needsSignIn: Boolean
+        get() = when {
+            webDav != null -> webDav.password == null
+            googleDrive != null -> googleDrive.refreshToken == null
+            else -> session == null
+        }
+
+    fun signedOut(): SyncAccount =
+        copy(session = null, webDav = webDav?.copy(password = null), googleDrive = googleDrive?.let { GoogleDriveLogin() })
 }
 
 fun accountId(projectUrl: String, userId: String) = "$projectUrl#$userId"
@@ -77,6 +93,7 @@ class SyncAccountStore(
         update { list -> list.filterNot { it.id == id } }
         store.edit { if (it[ACTIVE] == id) it.remove(ACTIVE) }
         deleteState(id)
+        withContext(ioDispatcher) { runCatching { systemFileSystem.delete(snapshotFile(id)) } }
     }
 
     suspend fun setActive(id: String?) {
@@ -103,20 +120,28 @@ class SyncAccountStore(
 
     private fun stateFile(id: String) = paths.files / "sync" / "${sha256Hex(id.encodeToByteArray()).take(24)}.json"
 
-    suspend fun loadState(id: String): SyncState = withContext(ioDispatcher) {
-        val file = stateFile(id)
-        if (!systemFileSystem.exists(file)) return@withContext SyncState()
+    private fun snapshotFile(id: String) = stateFile(id).let { it.parent!! / it.name.replace(".json", ".records.json") }
+
+    suspend fun loadState(id: String): SyncState = load(stateFile(id), SyncState.serializer()) ?: SyncState()
+
+    suspend fun saveState(id: String, state: SyncState) = save(stateFile(id), SyncState.serializer(), state)
+
+    suspend fun loadSnapshot(id: String): SyncSnapshot = load(snapshotFile(id), SyncSnapshot.serializer()) ?: SyncSnapshot()
+
+    suspend fun saveSnapshot(id: String, snapshot: SyncSnapshot) = save(snapshotFile(id), SyncSnapshot.serializer(), snapshot)
+
+    private suspend fun <T : Any> load(file: Path, serializer: KSerializer<T>): T? = withContext(ioDispatcher) {
+        if (!systemFileSystem.exists(file)) return@withContext null
         runCatching {
             val text = systemFileSystem.source(file).buffer().use { it.readUtf8() }
-            json.decodeFromString(SyncState.serializer(), text)
-        }.getOrDefault(SyncState())
+            json.decodeFromString(serializer, text)
+        }.getOrNull()
     }
 
-    suspend fun saveState(id: String, state: SyncState) = withContext(ioDispatcher) {
-        val file = stateFile(id)
+    private suspend fun <T> save(file: Path, serializer: KSerializer<T>, value: T) = withContext(ioDispatcher) {
         file.parent?.let { systemFileSystem.createDirectories(it) }
         val tmp = file.parent!! / "${file.name}.tmp"
-        systemFileSystem.sink(tmp).buffer().use { it.writeUtf8(json.encodeToString(SyncState.serializer(), state)) }
+        systemFileSystem.sink(tmp).buffer().use { it.writeUtf8(json.encodeToString(serializer, value)) }
         systemFileSystem.atomicMove(tmp, file)
     }
 

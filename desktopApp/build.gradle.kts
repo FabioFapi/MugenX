@@ -23,6 +23,8 @@ plugins {
  * Windows and macOS builds ship both (prepareBundledMpv/prepareBundledMpvMac and
  * prepareBundledVlc/prepareBundledVlcMac), so users do not have to install anything; on Linux the
  * installed libmpv (libmpv2) or VLC is used.
+ * The Linux release folder gets the JetBrains Runtime (linkLinuxRuntime) in place of the JDK's own
+ * runtime: it is the one that also has a Wayland toolkit (see LinuxToolkit).
  */
 
 val appVersion: String = providers.gradleProperty("mugenx.versionName").get()
@@ -47,6 +49,10 @@ val tmdbApiKey: String = (System.getenv("TMDB_API_KEY") ?: localProps.getPropert
 
 val malClientId: String = (System.getenv("MAL_CLIENT_ID") ?: localProps.getProperty("mal.clientId").orEmpty()).trim()
 
+val simklClientId: String = (System.getenv("SIMKL_CLIENT_ID") ?: localProps.getProperty("simkl.clientId").orEmpty()).trim()
+val googleClientId: String = (System.getenv("GOOGLE_CLIENT_ID") ?: localProps.getProperty("google.clientId").orEmpty()).trim()
+val googleClientSecret: String = (System.getenv("GOOGLE_CLIENT_SECRET") ?: localProps.getProperty("google.clientSecret").orEmpty()).trim()
+
 val updateUrl: String = providers.gradleProperty("mugenx.updateUrl").get()
 
 dependencies {
@@ -58,6 +64,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jna)
+    implementation(libs.dbus.java.core)
+    implementation(libs.jbr.api)
     implementation(project.dependencies.platform(libs.koin.bom))
     implementation(libs.koin.core)
     testImplementation(kotlin("test"))
@@ -73,6 +81,9 @@ val generateDesktopBuildConfig by tasks.registering {
     val sbKey = supabaseKey
     val tmdbKey = tmdbApiKey
     val malId = malClientId
+    val simklId = simklClientId
+    val googleId = googleClientId
+    val googleSecret = googleClientSecret
     inputs.property("version", version)
     inputs.property("versionCode", versionCode)
     inputs.property("updateUrl", update)
@@ -81,6 +92,9 @@ val generateDesktopBuildConfig by tasks.registering {
     inputs.property("supabaseKey", sbKey)
     inputs.property("tmdbApiKey", tmdbKey)
     inputs.property("malClientId", malId)
+    inputs.property("simklClientId", simklId)
+    inputs.property("googleClientId", googleId)
+    inputs.property("googleClientSecret", googleSecret)
     outputs.dir(outputDir)
     doLast {
         val file = outputDir.get().file("com/rix/mugenx/desktop/DesktopBuildConfig.kt").asFile
@@ -94,7 +108,10 @@ val generateDesktopBuildConfig by tasks.registering {
                 "    const val SUPABASE_URL = \"$sbUrl\"\n" +
                 "    const val SUPABASE_KEY = \"$sbKey\"\n" +
                 "    const val TMDB_API_KEY = \"$tmdbKey\"\n" +
-                "    const val MAL_CLIENT_ID = \"$malId\"\n}\n",
+                "    const val MAL_CLIENT_ID = \"$malId\"\n" +
+                "    const val SIMKL_CLIENT_ID = \"$simklId\"\n" +
+                "    const val GOOGLE_CLIENT_ID = \"$googleId\"\n" +
+                "    const val GOOGLE_CLIENT_SECRET = \"$googleSecret\"\n}\n",
         )
     }
 }
@@ -320,6 +337,60 @@ val windowsJavaOptions = listOf(
     "-Dskiko.library.path=\$APPDIR",
 )
 
+val linuxJbrVersion = "25.0.5.1-linux-x64-b635.117"
+val linuxJbrSha256 = "adce2db77f2068beec2554e3d6b5ed686030fbc1c1292a84cb75e68b9a63763b"
+
+val downloadLinuxJbr by tasks.registering(DownloadVerified::class) {
+    url.set("https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-$linuxJbrVersion.tar.gz")
+    sha256.set(linuxJbrSha256)
+    output.set(layout.buildDirectory.file("downloads/jbrsdk-$linuxJbrVersion.tar.gz"))
+}
+
+abstract class LinkLinuxRuntime : DefaultTask() {
+    @get:InputFile abstract val jdk: RegularFileProperty
+    @get:Input abstract val modules: ListProperty<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val exec: ExecOperations
+
+    @TaskAction
+    fun link() {
+        val home = temporaryDir.resolve("jdk").apply { deleteRecursively(); mkdirs() }
+        exec.exec { commandLine("tar", "-xzf", jdk.get().asFile.path, "-C", home.path, "--strip-components=1") }
+        val runtime = output.get().asFile.apply { deleteRecursively() }
+        exec.exec {
+            commandLine(
+                "$home/bin/jlink", "--add-modules", modules.get().joinToString(","),
+                "--strip-debug", "--no-man-pages", "--no-header-files", "--output", runtime.path,
+            )
+        }
+        home.deleteRecursively()
+    }
+}
+
+val packagedModules = listOf("java.sql", "jdk.unsupported", "java.naming", "jdk.httpserver", "jdk.security.auth", "java.xml")
+
+val linkLinuxRuntime by tasks.registering(LinkLinuxRuntime::class) {
+    jdk.set(downloadLinuxJbr.flatMap { it.output })
+    modules.set(listOf("java.base", "java.desktop", "java.logging", "jdk.crypto.ec") + packagedModules)
+    output.set(layout.buildDirectory.dir("linuxRuntime"))
+}
+
+if (System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") == "amd64") {
+    tasks.matching { it.name == "createReleaseDistributable" }.configureEach {
+        val runtime = linkLinuxRuntime.flatMap { it.output }
+        val packaged = layout.buildDirectory.dir("compose/binaries/main-release/app/MugenX/lib/runtime")
+        inputs.dir(runtime).withPropertyName("linuxRuntime")
+        doLast {
+            val target = packaged.get().asFile
+            check(target.isDirectory) { "Java runtime not found in $target" }
+            target.deleteRecursively()
+            check(ProcessBuilder("cp", "-a", runtime.get().asFile.path, target.path).inheritIO().start().waitFor() == 0) {
+                "Java runtime not copied to $target"
+            }
+        }
+    }
+}
+
 val windowsPortableDir = layout.buildDirectory.dir("windowsPortable/MugenX")
 val prepareWindowsPortable by tasks.registering(Sync::class) {
     into(windowsPortableDir)
@@ -381,6 +452,9 @@ compose.desktop {
     application {
         mainClass = "com.rix.mugenx.desktop.MainKt"
         providers.gradleProperty("desktopJavaHome").orNull?.let { javaHome = it }
+        if (System.getProperty("os.name") == "Linux") {
+            jvmArgs("--add-opens=java.desktop/java.awt=ALL-UNNAMED", "--add-opens=java.desktop/sun.awt.wl=ALL-UNNAMED")
+        }
 
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -395,7 +469,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "Content aggregator with an extensible provider/plugin system"
             vendor = "MugenX"
-            modules("java.sql", "jdk.unsupported", "java.naming", "jdk.httpserver", "jdk.security.auth", "java.xml")
+            modules(*packagedModules.toTypedArray())
 
             linux {
                 packageName = "mugenx"

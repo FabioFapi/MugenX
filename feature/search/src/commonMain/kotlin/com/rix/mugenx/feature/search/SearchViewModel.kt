@@ -83,7 +83,7 @@ class SearchViewModel(
             recentItemsRepository.observeRecent().collect { items -> state.update { it.copy(recentItems = items) } }
         }
         viewModelScope.launch {
-            aggregator.searchableProviders().collect { providers -> state.update { it.copy(searchableProviders = providers) } }
+            aggregator.searchableProviders().collect { providers -> state.update { it.withSources(providers) } }
         }
         viewModelScope.launch {
             settingsRepository.preferences.collect { prefs -> state.update { it.withPreferences(prefs) } }

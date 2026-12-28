@@ -9,8 +9,14 @@ import com.rix.mugenx.core.data.ProviderAggregator
 import com.rix.mugenx.core.data.SeriesContext
 import com.rix.mugenx.core.data.anilist.AniListRepository
 import com.rix.mugenx.core.data.anilist.AniListStatus
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
+import com.rix.mugenx.core.data.kitsu.KitsuStatus
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListStatus
+import com.rix.mugenx.core.data.simkl.SimklKind
+import com.rix.mugenx.core.data.simkl.SimklRef
+import com.rix.mugenx.core.data.simkl.SimklRepository
+import com.rix.mugenx.core.data.simkl.SimklStatus
 import com.rix.mugenx.core.data.tmdb.TmdbMatching
 import com.rix.mugenx.core.model.Episode
 import com.rix.mugenx.core.model.MediaItem
@@ -38,7 +44,7 @@ import org.jetbrains.compose.resources.getString
  *    the others are left to the user, with the best candidates.
  * 2. [apply]: for every title tied to a provider title, the library status, the categories
  *    (created by name when missing) and the progress (watched episodes and resume position,
- *    found by episode number in the provider's details). Optionally, the AniList and MyAnimeList
+ *    found by episode number in the provider's details). Optionally, the AniList, MyAnimeList, Kitsu and Simkl
  *    lists of the linked accounts are updated through the ids in the backup, even for titles
  *    that were not found on any provider; entries already further on there are left alone.
  */
@@ -70,6 +76,8 @@ class ExternalImportRepository(
     private val progress: PlaybackProgressRepository,
     private val aniList: AniListRepository,
     private val myAnimeList: MyAnimeListRepository,
+    private val kitsu: KitsuRepository,
+    private val simkl: SimklRepository,
 ) {
     fun match(titles: List<ExternalTitle>): Flow<ImportMatch> = channelFlow {
         val permits = Semaphore(PARALLEL_SEARCHES)
@@ -222,6 +230,21 @@ class ExternalImportRepository(
             } || changed
             delay(MAL_SPACING_MS)
         }
+        if (kitsu.user.value != null && (title.malId != null || title.aniListId != null)) {
+            changed = runTracker {
+                val media = kitsu.media(title.malId, title.aniListId) ?: return@runTracker false
+                val entry = media.entry
+                if (entry?.status != null && entry.progress >= (episode ?: 0)) return@runTracker false
+                kitsu.save(media, status = title.status.toKitsu(), progress = episode)
+                true
+            } || changed
+            delay(KITSU_SPACING_MS)
+        }
+        if (simkl.enabled && simkl.user.value != null && (title.malId != null || title.aniListId != null)) {
+            changed = runTracker {
+                simkl.import(SimklRef(SimklKind.ANIME, mal = title.malId, aniList = title.aniListId), title.status.toSimkl(), episode)
+            } || changed
+        }
         return changed
     }
 
@@ -244,11 +267,28 @@ class ExternalImportRepository(
         LibraryStatus.DROPPED -> MyAnimeListStatus.DROPPED
     }
 
+    private fun LibraryStatus.toKitsu(): KitsuStatus = when (this) {
+        LibraryStatus.PLAN_TO_WATCH -> KitsuStatus.PLAN_TO_WATCH
+        LibraryStatus.WATCHING -> KitsuStatus.WATCHING
+        LibraryStatus.ON_HOLD -> KitsuStatus.ON_HOLD
+        LibraryStatus.COMPLETED -> KitsuStatus.COMPLETED
+        LibraryStatus.DROPPED -> KitsuStatus.DROPPED
+    }
+
+    private fun LibraryStatus.toSimkl(): SimklStatus = when (this) {
+        LibraryStatus.PLAN_TO_WATCH -> SimklStatus.PLAN_TO_WATCH
+        LibraryStatus.WATCHING -> SimklStatus.WATCHING
+        LibraryStatus.ON_HOLD -> SimklStatus.ON_HOLD
+        LibraryStatus.COMPLETED -> SimklStatus.COMPLETED
+        LibraryStatus.DROPPED -> SimklStatus.DROPPED
+    }
+
     companion object {
         const val MAX_CANDIDATES = 8
         private const val PARALLEL_SEARCHES = 3
         private const val SEARCH_TIMEOUT_MS = 30_000L
         private const val ANILIST_SPACING_MS = 2_500L
         private const val MAL_SPACING_MS = 500L
+        private const val KITSU_SPACING_MS = 500L
     }
 }

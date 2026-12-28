@@ -239,7 +239,7 @@
     <string name="settings_player">Player</string>
     <string name="settings_player_summary">Riproduzione, lingue, sottotitoli, gesti</string>
     <string name="settings_account">Account</string>
-    <string name="settings_account_summary">AniList, MyAnimeList, sincronizzazione cloud</string>
+    <string name="settings_account_summary">AniList, MyAnimeList, Kitsu, Simkl, sincronizzazione cloud</string>
     <string name="settings_ui">Interfaccia</string>
     <string name="settings_ui_summary">Tema, colori, layout, poster</string>
     <string name="settings_extensions">Estensioni</string>
@@ -250,6 +250,15 @@
     <string name="settings_app_language">Lingua app</string>
     <string name="settings_battery">Ottimizzazione batteria</string>
     <string name="settings_battery_summary">Escludi l'app per download e riproduzione più affidabili</string>
+    <string name="settings_changelog">Novità</string>
+    <string name="settings_changelog_summary">Le modifiche di ogni versione (in inglese)</string>
+    <string name="settings_privacy_policy">Informativa sulla privacy</string>
+    <string name="settings_privacy_policy_summary">Cosa resta sul dispositivo e con chi comunica l'app</string>
+    <string name="settings_about_creator">Creatore</string>
+    <string name="settings_about_creator_role">Creatore e sviluppatore</string>
+    <string name="settings_license_summary">Software libero: usalo, studialo, modificalo e condividilo</string>
+    <string name="settings_about_project">Progetto</string>
+    <string name="settings_contributors">Contributori</string>
     <string name="settings_legal">Note legali</string>
     <string name="settings_legal_summary">Scraping, copyright e licenze dei contenuti</string>
     <string name="settings_legal_text">MugenX non include alcun provider di contenuti. Tutti i contenuti mostrati provengono dai provider che l'utente installa tramite repository esterne, e di cui è l'unico responsabile.</string>
@@ -322,6 +331,10 @@
     <string name="settings_poster_size">Dimensione poster</string>
     <string name="settings_expressive_avatars">Forme espressive per le foto</string>
     <string name="settings_expressive_avatars_summary">La foto di ogni persona ha una sua forma. Se disattivata, le foto sono tonde</string>
+    <string name="settings_ratings">Valutazioni</string>
+    <string name="settings_anime_rating">Voto degli anime</string>
+    <string name="settings_anime_rating_summary">Il voto mostrato ovunque per gli anime; Entrambe fa la media dei due. Se una piattaforma non ha il voto si usa l'altra; film e serie usano TMDB. Nella pagina del titolo puoi passare dall'una all'altra</string>
+    <string name="settings_anime_rating_both">Entrambe</string>
     <string name="settings_confirm_exit">Chiedi conferma per uscire</string>
     <string name="settings_theme_color">Colore del tema</string>
     <string name="settings_theme_color_summary">Tutta la palette dell'app viene generata dal colore scelto</string>
@@ -409,6 +422,9 @@
     <string name="player_close">Chiudi il player</string>
     <string name="player_open_app">Apri l'app</string>
     <string name="player_resize">Ridimensiona</string>
+    <string name="player_screenshot">Cattura schermata</string>
+    <string name="player_screenshot_saved">Schermata salvata in %1$s</string>
+    <string name="player_screenshot_failed">Impossibile catturare la schermata</string>
     <string name="player_fullscreen">Schermo intero</string>
     <string name="player_exit_fullscreen">Esci da schermo intero</string>
     <string name="player_source_failed_next">%1$s non risponde: provo %2$s</string>
@@ -578,9 +594,9 @@
     <string name="calendar_no_results">Nessun risultato trovato</string>
     <string name="calendar_slow_hint">La sorgente ci mette troppo a rispondere. Se arriva qualcosa, comparirà qui.</string>
     <string name="calendar_show_all">Mostra tutte</string>
-    <string name="calendar_derived_note">%1$s non pubblica un calendario: qui vedi le uscite delle serie che segui e di quelle nella sua Home, con le date della sorgente, di AniList o di TMDB.</string>
+    <string name="calendar_derived_note">%1$s non pubblica un calendario: qui vedi gli anime della settimana trovati nel suo catalogo, le serie che segui e quelle nella sua Home, con le date della sorgente, di AniList o di TMDB. La sorgente può aggiungere un episodio dopo l'orario indicato.</string>
     <string name="calendar_derived_empty_title">Nessuna uscita trovata questa settimana</string>
-    <string name="calendar_derived_empty_hint">%1$s non pubblica un calendario e per questa settimana non è stata trovata nessuna uscita delle sue serie (quelle che segui o nella sua Home) su AniList o TMDB.</string>
+    <string name="calendar_derived_empty_hint">%1$s non pubblica un calendario e per questa settimana non è stata trovata nessuna uscita delle sue serie su AniList o TMDB.</string>
     <string name="reminder_channel_name">Promemoria uscite</string>
     <string name="reminder_notification_title">È uscito un nuovo episodio</string>
     <string name="reminder_notification_text">%1$s · %2$s</string>
@@ -759,10 +775,22 @@
     <string name="tv_connect_done">TV collegata</string>
     <string name="tv_connect_done_text">I tuoi profili stanno arrivando sulla TV.</string>
     <string name="tv_connect_unreachable">TV non raggiungibile. Controlla che telefono e TV siano sullo stesso Wi-Fi e che la TV mostri ancora il codice</string>
-    <string name="cloud_sync_title">Sincronizzazione cloud (Supabase)</string>
-    <string name="cloud_sync_summary">Libreria, Continua a guardare, cronologia, impostazioni, repository e plugin uguali su tutti i tuoi dispositivi, tramite il tuo progetto Supabase.</string>
+    <string name="cloud_sync_title">Sincronizzazione cloud</string>
+    <string name="cloud_sync_summary">Libreria, Continua a guardare, cronologia, impostazioni, repository e plugin uguali su tutti i tuoi dispositivi, tramite il tuo progetto Supabase, il tuo server WebDAV o Google Drive.</string>
     <string name="cloud_sync_connect">Collega Supabase</string>
-    <string name="cloud_sync_add_account">Aggiungi account</string>
+    <string name="cloud_sync_connect_webdav">Collega WebDAV</string>
+    <string name="cloud_sync_connect_webdav_summary">Nextcloud, ownCloud, un NAS o un altro server WebDAV</string>
+    <string name="cloud_sync_connect_drive">Collega Google Drive</string>
+    <string name="cloud_sync_connect_drive_summary">In una cartella MugenX: l'app non può vedere gli altri tuoi file</string>
+    <string name="cloud_sync_drive_hint">Apri %1$s nel browser o sul telefono e inserisci questo codice. Questa pagina si chiude da sola.</string>
+    <string name="cloud_sync_drive_open">Apri Google</string>
+    <string name="cloud_sync_error_not_allowed">Accesso non consentito: ricomincia e consenti all'app la sua cartella in Google Drive.</string>
+    <string name="cloud_sync_webdav_hint">Per Nextcloud e ownCloud basta l'indirizzo del sito; per gli altri inserisci l'indirizzo WebDAV di una cartella. Se usi la verifica in due passaggi crea una password per app. La password viene salvata su questo dispositivo.</string>
+    <string name="cloud_sync_webdav_url">Indirizzo del server</string>
+    <string name="cloud_sync_username">Nome utente</string>
+    <string name="cloud_sync_error_server">Server WebDAV non raggiungibile: controlla l'indirizzo e la connessione.</string>
+    <string name="cloud_sync_error_login">Nome utente o password errati.</string>
+    <string name="cloud_sync_error_full">Spazio esaurito sul server.</string>
     <string name="cloud_sync_active">Attivo</string>
     <string name="cloud_sync_inactive">Tocca per usare questo account</string>
     <string name="cloud_sync_last">Ultima sincronizzazione: %1$s</string>
@@ -773,7 +801,7 @@
     <string name="cloud_sync_local_only">Usa solo su questo dispositivo</string>
     <string name="cloud_sync_local_only_summary">Interrompe la sincronizzazione; i dati restano su questo dispositivo</string>
     <string name="cloud_sync_remove">Rimuovi account</string>
-    <string name="cloud_sync_remove_confirm">Uscire da %1$s su questo dispositivo? I suoi dati restano nel tuo progetto Supabase.</string>
+    <string name="cloud_sync_remove_confirm">Uscire da %1$s su questo dispositivo? I suoi dati restano nel tuo cloud.</string>
     <string name="cloud_sync_switch_title">Cambia account</string>
     <string name="cloud_sync_switch_confirm">Libreria, cronologia, progressi e plugin di questo dispositivo verranno sostituiti con quelli di %1$s.</string>
     <string name="cloud_sync_project_title">Il tuo progetto Supabase</string>
@@ -810,11 +838,31 @@
     <string name="guide_full_docs">Documentazione completa</string>
     <string name="guide_tv_typing">Sulla TV scrivere indirizzi e chiavi lunghi con il telecomando è lento: usa la tastiera dell'app Google TV sul telefono (permette anche di incollare), oppure una tastiera USB / Bluetooth.</string>
 
-    <string name="guide_sync_title">Sincronizzazione cloud con Supabase</string>
-    <string name="guide_sync_subtitle">Il tuo progetto Supabase gratuito tiene allineati tutti i dispositivi</string>
+    <string name="guide_sync_title">Sincronizzazione cloud</string>
+    <string name="guide_sync_subtitle">La stessa libreria su ogni dispositivo, tramite un tuo servizio: Google Drive, WebDAV o Supabase</string>
     <string name="guide_sync_overview_title">Come funziona</string>
-    <string name="guide_sync_overview_text">Libreria, Continua a guardare, cronologia, impostazioni, repository di estensioni e plugin restano uguali su tutti i dispositivi collegati allo stesso account. L'app non ha un server condiviso: ognuno usa il proprio progetto Supabase sul piano gratuito. I dati finiscono in un'unica tabella del tuo progetto e ogni utente vede solo le proprie righe.</string>
-    <string name="guide_sync_overview_devices">Il progetto si prepara una volta sola, da un browser (computer o telefono). Poi su ogni dispositivo (telefono, tablet, TV, desktop) basta inserire indirizzo del progetto, chiave e il tuo account.</string>
+    <string name="guide_sync_overview_text">Libreria, Continua a guardare, cronologia, impostazioni, repository di estensioni e plugin restano uguali su tutti i dispositivi collegati allo stesso account. L'app non ha un server condiviso: i dati restano in un servizio tuo. Scegline uno e usalo su tutti i dispositivi.</string>
+    <string name="guide_sync_overview_devices">Con Supabase il progetto si prepara una volta sola, da un browser (computer o telefono). Poi su ogni dispositivo (telefono, tablet, TV, desktop) basta inserire indirizzo del progetto, chiave e il tuo account.</string>
+    <string name="guide_sync_choice_title">Quale scegliere</string>
+    <string-array name="guide_sync_choice_points">
+        <item>Google Drive: il più semplice. Serve un account Google e approvi un codice.</item>
+        <item>WebDAV: se hai un account Nextcloud o ownCloud, un NAS o un altro server WebDAV. Indirizzo, nome utente e password.</item>
+        <item>Supabase: un tuo progetto gratuito, da preparare una volta da un browser. Una TV si può collegare dal telefono senza scrivere la password col telecomando.</item>
+    </string-array>
+    <string-array name="guide_sync_drive_steps">
+        <item>Impostazioni › Account › Sincronizzazione cloud › Collega Google Drive: compare un codice.</item>
+        <item>Apri google.com/device nel browser o sul telefono (da una TV o da un computer puoi scansionare il codice QR), accedi con il tuo account Google e inserisci il codice.</item>
+        <item>Consenti l'accesso: l'app si collega da sola.</item>
+        <item>Su ogni altro dispositivo ripeti gli stessi passi con lo stesso account Google.</item>
+    </string-array>
+    <string name="guide_sync_drive_note">I dati vanno in una cartella MugenX del tuo Drive. L'app vede solo i file che crea lei, non gli altri tuoi. Non modificare quei file.</string>
+    <string-array name="guide_sync_webdav_steps">
+        <item>Impostazioni › Account › Sincronizzazione cloud › Collega WebDAV.</item>
+        <item>Indirizzo del server: per Nextcloud e ownCloud basta l'indirizzo del sito. Per gli altri, l'indirizzo WebDAV di una cartella esistente.</item>
+        <item>Nome utente e password, poi Accedi. Con la verifica in due passaggi crea una password per app nelle impostazioni del tuo server.</item>
+        <item>Su ogni altro dispositivo ripeti gli stessi passi con lo stesso indirizzo e nome utente.</item>
+    </string-array>
+    <string name="guide_sync_webdav_note">Usa un indirizzo https://: con http:// la password si può leggere sulla rete. La password viene salvata sul dispositivo, perché il server la chiede a ogni sincronizzazione.</string>
     <string name="guide_sync_project_title">1. Crea il progetto</string>
     <string-array name="guide_sync_project_steps">
         <item>Accedi a supabase.com (account gratuito, anche con GitHub).</item>
@@ -843,7 +891,7 @@
     <string name="guide_sync_keys_warning">Non usare mai la chiave service_role / secret: ignora le regole di sicurezza e dà accesso ai dati di tutti.</string>
     <string name="guide_sync_connect_title">5. Collega l'app</string>
     <string-array name="guide_sync_connect_steps">
-        <item>Impostazioni › Account › Sincronizzazione cloud (Supabase) › Collega Supabase.</item>
+        <item>Impostazioni › Account › Sincronizzazione cloud › Collega Supabase.</item>
         <item>Inserisci URL del progetto e chiave anon, poi Continua: l'app verifica il progetto.</item>
         <item>Email e password → Accedi, oppure Registrati per creare l'account.</item>
         <item>Su ogni altro dispositivo ripeti gli stessi passi con lo stesso progetto e lo stesso account: i dati vengono scaricati e uniti a quelli già presenti.</item>
@@ -853,7 +901,8 @@
         <item>Primo account: i dati già sul dispositivo vengono uniti all'account (vince la versione più recente).</item>
         <item>Cambio account: libreria, progressi, cronologia e plugin del dispositivo vengono sostituiti da quelli del nuovo account; prima si sincronizza l'account attuale.</item>
         <item>L'app sincronizza all'apertura, ogni 5 minuti mentre è aperta, circa 10 secondi dopo una modifica e con Sincronizza ora. Nessuna connessione permanente: pochissima quota e batteria.</item>
-        <item>Non vengono sincronizzati: account AniList, download, cache, impostazioni delle stanze.</item>
+        <item>Non vengono sincronizzati: account dei tracker, download, cache, impostazioni delle stanze.</item>
+        <item>Per passare a un altro servizio: prima Usa solo su questo dispositivo, poi collega quello nuovo, così ciò che è sul dispositivo viene copiato lì.</item>
     </string-array>
     <string-array name="guide_sync_problems">
         <item>"Progetto Supabase non raggiungibile": controlla che l'URL sia https://&lt;ref&gt;.supabase.co e che la chiave sia quella anon / publishable, copiata per intero.</item>
@@ -861,6 +910,9 @@
         <item>"Conferma la tua email": apri il link nella mail di Supabase (controlla lo spam), oppure disattiva Confirm email.</item>
         <item>I progetti gratuiti vengono messi in pausa dopo una settimana di inattività: riattivalo dalla dashboard (Restore project) e l'app torna a sincronizzare.</item>
         <item>Dati nel progetto: Table Editor → composestream_sync mostra una riga per ogni record sincronizzato.</item>
+        <item>"Server WebDAV non raggiungibile": controlla che l'indirizzo sia quello WebDAV, non la pagina che apri nel browser (tranne per Nextcloud e ownCloud).</item>
+        <item>"Nome utente o password errati": con la verifica in due passaggi usa una password per app.</item>
+        <item>"Accesso non consentito" (Google Drive): ricomincia e consenti all'app di usare i suoi file.</item>
     </string-array>
     <string name="guide_sync_developers_text">Le proprie build (Android Studio o ./gradlew :desktopApp:run) possono usare un progetto predefinito da local.properties: aggiungere un account passa subito a email e password. Non committare local.properties.</string>
 
@@ -912,7 +964,6 @@
     <string name="guide_rooms_developers_text">Nelle proprie build mugenx.roomsUrl in local.properties imposta un server predefinito (Android e desktop). Per provare il Worker in locale usa wrangler dev e il client di prova.</string>
 
     <string name="details_reviews_title">Valutazioni e recensioni</string>
-    <string name="details_reviews_users_score">Utenti %1$s</string>
     <plurals name="details_reviews_votes">
         <item quantity="one">%1$s voto</item>
         <item quantity="other">%1$s voti</item>
@@ -934,8 +985,8 @@
     <string name="settings_auto_check_updates_summary">Cerca una nuova versione a ogni avvio dell'app e propone di installarla</string>
     <string name="settings_background_playback">Riproduzione in background</string>
     <string name="settings_background_playback_summary">Continua la riproduzione (audio e controlli nella notifica) uscendo dall'app; se disattivata, il video va in pausa</string>
-    <string name="settings_close_to_tray">Chiudi nell'area di notifica</string>
-    <string name="settings_close_to_tray_summary">Chiudendo la finestra MugenX resta attivo nella tray (download, promemoria, aggiornamenti); esci dall'icona nella tray</string>
+    <string name="settings_close_to_tray">Resta attiva in background</string>
+    <string name="settings_close_to_tray_summary">Chiudendo la finestra, MugenX resta nell'area di notifica per download, promemoria e aggiornamenti. Se disattivata, chiudendo la finestra l'app si chiude del tutto</string>
     <string name="tray_open">Apri MugenX</string>
     <string name="tray_quit">Esci</string>
     <string name="tray_running_title">MugenX è ancora attivo</string>
@@ -997,13 +1048,37 @@
     <string name="settings_mal_paste_title">Completa l'accesso a MyAnimeList</string>
     <string name="settings_mal_paste_hint">Dopo aver autorizzato nel browser, copia l'indirizzo della pagina a cui vieni reindirizzato (inizia con mugenx://myanimelist) e incollalo qui.</string>
     <string name="settings_mal_waiting_hint">Accedi e premi "Allow" nella pagina di MyAnimeList aperta nel browser. Se il browser chiede di aprire MugenX, consenti: l'accesso si completa da solo.</string>
+    <string name="kitsu_remove_from_list">Togli dalla lista Kitsu</string>
+    <string name="kitsu_error_unavailable">Kitsu non risponde</string>
+    <string name="kitsu_error_credentials">Email o password errate</string>
+    <string name="kitsu_error_expired">Accesso a Kitsu scaduto: ricollega l'account</string>
+    <string name="kitsu_error_rate_limited">Troppe richieste a Kitsu, riprova tra un minuto</string>
+    <string name="kitsu_error_invalid_response">Risposta di Kitsu non valida (HTTP %1$d)</string>
+    <string name="kitsu_error_not_connected">Account Kitsu non collegato</string>
+    <string name="settings_kitsu_progress">Aggiorna i progressi su Kitsu</string>
+    <string name="settings_kitsu_progress_summary">Dopo aver visto un episodio lo segna su Kitsu (titoli con id AniList o MyAnimeList)</string>
+    <string name="settings_kitsu_login_title">Accedi a Kitsu</string>
+    <string name="settings_kitsu_login_hint">Kitsu non ha una pagina di accesso per le altre app: la password viene inviata solo a Kitsu, per accedere, e non viene salvata.</string>
+    <string name="simkl_remove_from_list">Togli dalla lista Simkl</string>
+    <string name="simkl_open_page">Apri su Simkl</string>
+    <string name="simkl_error_unavailable">Simkl non risponde</string>
+    <string name="simkl_error_expired">Accesso a Simkl scaduto: ricollega l'account</string>
+    <string name="simkl_error_code_expired">Il codice è scaduto: ricomincia</string>
+    <string name="simkl_error_read_only">Simkl non ha permesso di modificare la tua lista: ricomincia</string>
+    <string name="simkl_error_rate_limited">Troppe richieste a Simkl, riprova più tardi</string>
+    <string name="simkl_error_not_found">Titolo non trovato su Simkl</string>
+    <string name="simkl_error_invalid_response">Risposta di Simkl non valida (HTTP %1$d)</string>
+    <string name="simkl_error_not_connected">Account Simkl non collegato</string>
+    <string name="settings_simkl_progress">Aggiorna i progressi su Simkl</string>
+    <string name="settings_simkl_progress_summary">Dopo aver visto un episodio o un film lo segna su Simkl</string>
+    <string name="settings_simkl_login_title">Accedi a Simkl</string>
+    <string name="settings_simkl_login_hint">Apri %1$s nel browser o sul telefono e approva questo codice. Questa pagina si chiude da sola.</string>
+    <string name="settings_simkl_login_open">Apri Simkl</string>
     <string name="details_ratings_title">Valutazione</string>
-    <string name="details_ratings_average_of">Media di %1$s</string>
-    <string name="details_ratings_attribution">Punteggi degli utenti di AniList e MyAnimeList.</string>
     <string name="details_tracking_title">Le tue liste</string>
     <string name="details_reviews_from">Recensioni da %1$s</string>
     <string name="details_ratings_single">Voto degli utenti %1$s</string>
-    <string name="details_ratings_average_two">Media tra %1$s e %2$s</string>
+    <string name="details_ratings_average">Media tra %1$s e %2$s</string>
     <string name="import_error_unknown_format">Questo file non è un backup supportato (protobuf o JSON)</string>
     <string name="import_error_corrupt">Il backup è danneggiato o fatto con una versione non supportata</string>
     <string name="import_error_empty">Il backup %1$s non contiene titoli da importare</string>
@@ -1016,7 +1091,7 @@
     <string name="import_reading">Lettura del backup…</string>
     <string name="import_searching">Ricerca sui tuoi provider: %1$d di %2$d</string>
     <string name="import_no_providers">Nessun provider attivo: installane uno in Estensioni, poi importa di nuovo.</string>
-    <string name="import_update_trackers">Aggiorna anche AniList / MyAnimeList</string>
+    <string name="import_update_trackers">Aggiorna anche AniList / MyAnimeList / Kitsu / Simkl</string>
     <string name="import_update_trackers_summary">Con gli id salvati nel backup, anche per i titoli non trovati qui. Le voci già più avanti restano come sono.</string>
     <string name="import_section_matched">Abbinati (%1$d)</string>
     <string name="import_section_review">Da controllare (%1$d)</string>
@@ -1028,7 +1103,7 @@
     <string name="import_search_again">Cerca con un altro titolo</string>
     <string name="import_applying">Importazione %1$d di %2$d…</string>
     <string name="import_done_title">Importazione completata</string>
-    <string name="import_done_text">%1$d titoli aggiunti alla libreria (%2$d con i progressi), %3$d aggiornati su AniList / MyAnimeList.</string>
+    <string name="import_done_text">%1$d titoli aggiunti alla libreria (%2$d con i progressi), %3$d aggiornati su AniList / MyAnimeList / Kitsu / Simkl.</string>
     <string name="import_done_failed">Non importati: %1$s</string>
     <string name="import_another">Importa un altro backup</string>
     <plurals name="import_button">
@@ -1084,6 +1159,7 @@
     <string name="extensions_format_other">Altro formato (non supportato)</string>
     <string name="extensions_filter_adult">Mostra plugin 18+</string>
     <string name="extensions_filter_adult_hidden">Senza 18+</string>
+    <string name="extensions_adult_hidden">Plugin 18+ nascosti: %1$s. Per vederli attiva “Mostra estensioni 18+” in Impostazioni, Generale.</string>
     <string name="extensions_language_all">Multilingua</string>
     <string name="extensions_remove_repository_title">Rimuovere la repository?</string>
     <string name="extensions_remove_repository_message">%1$s verrà rimossa dall'elenco. I plugin già installati restano installati, ma non riceveranno più aggiornamenti da essa.</string>
@@ -1105,7 +1181,7 @@
     <string name="watchparty_everyone_controls">Tutti possono controllare la riproduzione</string>
     <string name="watchparty_host_start_hint">Avvia un episodio e tutti nella stanza lo seguono</string>
     <string name="settings_about">Info</string>
-    <string name="settings_about_summary">Versione, note legali</string>
+    <string name="settings_about_summary">Versione, novità, privacy</string>
     <string name="settings_about_info">Informazioni</string>
     <string name="settings_about_version">Versione %1$s</string>
     <string name="settings_advanced">Avanzate</string>
@@ -1160,6 +1236,8 @@
     <string name="settings_percent_value">%1$d%</string>
     <string name="settings_playback">Riproduzione</string>
     <string name="settings_privacy">Privacy</string>
+    <string name="settings_adult_content">Mostra estensioni 18+</string>
+    <string name="settings_adult_content_summary">Se disattivato, le estensioni segnate 18+ e i loro titoli sono nascosti. Vale solo per questo profilo</string>
     <string name="settings_reset">Ripristina</string>
     <string name="settings_reset_defaults">Ripristina predefiniti</string>
     <string name="settings_reset_defaults_message">Le impostazioni di questa pagina tornano ai valori predefiniti.</string>
@@ -1193,7 +1271,7 @@
     <string name="settings_verbose_network_log">Log di rete dettagliato</string>
     <string name="settings_verbose_network_log_summary">Scrive nel log anche gli header di ogni richiesta (password e cookie nascosti): utile per segnalare una fonte che non va</string>
     <string name="settings_watched_threshold">Segna come visto al</string>
-    <string name="settings_watched_threshold_summary">Quanto di un episodio va guardato perché conti come visto (e aggiorni AniList e MyAnimeList)</string>
+    <string name="settings_watched_threshold_summary">Quanto di un episodio va guardato perché conti come visto (e aggiorni AniList, MyAnimeList, Kitsu e Simkl)</string>
     <string name="details_tv_episodes">Episodi</string>
     <string name="details_tv_more_like_this">Titoli simili</string>
     <string name="details_tv_more_info">Altre informazioni</string>
@@ -1273,4 +1351,10 @@
     <string name="title_search_by_hand">Cerca a mano</string>
     <string name="details_directed_by">Regia di</string>
     <string name="details_created_by">Creato da</string>
+    <string name="file_picker_open">Apri file</string>
+    <string name="file_picker_save">Salva file</string>
+    <string name="file_picker_folder">Scegli una cartella</string>
+    <string name="widget_continue_empty">I film e gli episodi che inizi compariranno qui.</string>
+    <string name="widget_calendar_empty">Nessuna delle tue serie esce nelle prossime due settimane.</string>
+    <string name="widget_calendar_loading">Cerco le prossime uscite…</string>
 </resources>

@@ -76,14 +76,14 @@ class DeviceRecordsSyncTest {
             PreferenceDataStoreFactory.create { File(dir, "$name.preferences_pb") },
             AppPaths(files, files, files),
         )
-        private var manager = SyncManager(SupabaseApi(client), store, Settings(settings) { true })
+        private var manager = SyncManager(SupabaseApi(client), WebDavApi(client), GoogleDriveApi(client, GoogleDriveConfig()), store, Settings(settings) { true })
 
         suspend fun signIn() {
             assertIs<AccountResult.Success>(manager.signIn(server.project, "a@example.com", "password"))
         }
 
         fun update() {
-            manager = SyncManager(SupabaseApi(client), store, Settings(settings) { it != "pip" })
+            manager = SyncManager(SupabaseApi(client), WebDavApi(client), GoogleDriveApi(client, GoogleDriveConfig()), store, Settings(settings) { it != "pip" })
         }
 
         suspend fun sync() = withTimeout(10_000) {

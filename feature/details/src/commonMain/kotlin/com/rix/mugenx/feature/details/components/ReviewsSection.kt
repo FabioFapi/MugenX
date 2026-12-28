@@ -117,14 +117,14 @@ internal fun RatingsAndReviewsSection(
     modifier: Modifier = Modifier,
 ) {
     val ready = state as? ReviewsState.Ready
-    val ratings = ready?.ratings?.takeIf { it.average != null }
+    var ratings by remember(ready?.ratings) { mutableStateOf(ready?.ratings) }
     val sources = ready?.sources.orEmpty()
     var selected by remember(sources.map { it.source }) { mutableIntStateOf(0) }
     val reviews = sources.getOrNull(selected)
     if (state == ReviewsState.Hidden || (ready != null && ratings == null && reviews == null)) return
     val cardWidth = (windowSizeDp().width * 0.82f).coerceAtMost(CardMaxWidth)
     val scoreCard: (@Composable () -> Unit)? = ratings?.let { r ->
-        { RatingScoreCard(r, Modifier.width(ScoreCardWidth).height(CardHeight)) }
+        { RatingScoreCard(r, onOpenUrl, Modifier.width(ScoreCardWidth).height(CardHeight)) }
     }
 
     Column(modifier = modifier.fillMaxWidth().padding(top = 24.dp)) {
@@ -138,32 +138,12 @@ internal fun RatingsAndReviewsSection(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         SourceChips(sources, selected, onSelect = { selected = it }, modifier = Modifier.padding(top = 8.dp))
-        val platforms: (@Composable () -> Unit)? = ratings?.takeIf { reviews == null || it.ratings.size > 1 }?.let { r ->
-            {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp),
-                ) {
-                    r.ratings.forEach { rating -> SourcePill(rating, onClick = { onOpenUrl(rating.pageUrl) }) }
-                }
-            }
-        }
+        val platforms: (@Composable () -> Unit)? = ratings?.let { r -> { RatingOptions(r, onSelect = { ratings = r.copy(selected = it) }) } }
         if (reviews != null) {
             ReadyContent(reviews, cardWidth, onOpenUrl, leading = scoreCard, footer = platforms)
         } else {
             if (scoreCard != null) Box(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) { scoreCard() }
             platforms?.invoke()
-            if (ratings != null && ratings.ratings.any { it.source != ReviewSource.TMDB }) {
-                Text(
-                    text = stringResource(Res.string.details_ratings_attribution),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
-                )
-            }
         }
     }
 }

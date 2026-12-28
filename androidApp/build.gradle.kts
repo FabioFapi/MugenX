@@ -29,6 +29,9 @@ val roomsUrl: String = System.getenv("ROOMS_URL")
 val tmdbApiKey: String = (System.getenv("TMDB_API_KEY") ?: localProps.getProperty("tmdb.apiKey").orEmpty()).trim()
 
 val malClientId: String = (System.getenv("MAL_CLIENT_ID") ?: localProps.getProperty("mal.clientId").orEmpty()).trim()
+val simklClientId: String = (System.getenv("SIMKL_CLIENT_ID") ?: localProps.getProperty("simkl.clientId").orEmpty()).trim()
+val googleClientId: String = (System.getenv("GOOGLE_CLIENT_ID") ?: localProps.getProperty("google.clientId").orEmpty()).trim()
+val googleClientSecret: String = (System.getenv("GOOGLE_CLIENT_SECRET") ?: localProps.getProperty("google.clientSecret").orEmpty()).trim()
 
 val signing: Map<String, String>? = run {
     System.getenv("SIGNING_STORE_FILE")?.let { file ->
@@ -62,6 +65,9 @@ android {
         buildConfigField("String", "SUPABASE_KEY", "\"${supabaseKey.trim()}\"")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
         buildConfigField("String", "MAL_CLIENT_ID", "\"$malClientId\"")
+        buildConfigField("String", "SIMKL_CLIENT_ID", "\"$simklClientId\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"$googleClientSecret\"")
     }
 
     signingConfigs {
@@ -101,12 +107,14 @@ android {
 
 dependencies {
     implementation(project(":app"))
+    implementation(project(":feature:widgets"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.okhttp)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.media3.session)

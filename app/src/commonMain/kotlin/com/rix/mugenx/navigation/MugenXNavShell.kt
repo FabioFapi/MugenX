@@ -1,5 +1,9 @@
 package com.rix.mugenx.navigation
 
+import com.rix.mugenx.feature.details.share.SharedTitleRoute
+import com.rix.mugenx.core.data.ProviderRegistry
+import com.rix.mugenx.core.data.open.AppOpen
+import com.rix.mugenx.core.data.open.AppOpenRequests
 import com.rix.mugenx.feature.person.PersonRoute
 import com.rix.mugenx.core.model.Person
 import androidx.compose.runtime.CompositionLocalProvider
@@ -93,6 +97,9 @@ import org.koin.compose.koinInject
  * NavigationSuiteScaffold picks bar, rail or drawer from the window width. Screens are padded below
  * the status bar, except the title details screen, which draws its hero image underneath it.
  * A pending mugenx://repo link switches to the Settings tab, which opens Extensions.
+ * A title opened from a mugenx://title link is looked for over any screen, then opened in this tab.
+ * What a widget asks to open ([AppOpenRequests]) goes to its tab as soon as the sources are loaded; Home
+ * and the Library take the rest from there.
  * The Library tab shows a badge while downloads are queued or running.
  * The bottom content (the mini player) is laid out under the screens inside the scaffold content,
  * so it sits right above the navigation bar and the screens end above it; next to a rail or
@@ -305,6 +312,52 @@ fun MugenXNavShell(
             entryProvider = provider,
         )
     }
+
+    val openRequests = koinInject<AppOpenRequests>()
+    val openRequest by openRequests.pending.collectAsStateWithLifecycle()
+    val sourcesLoaded by koinInject<ProviderRegistry>().installedLoaded.collectAsStateWithLifecycle()
+    LaunchedEffect(openRequest, sourcesLoaded) {
+        val request = openRequest?.takeIf { sourcesLoaded } ?: return@LaunchedEffect
+        fun openRoot(tab: TopLevelDestination) {
+            playerController.collapse()
+            tabSwitch.value = current != tab
+            val stack = stacks.getValue(tab)
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+            current = tab
+        }
+        when (request) {
+            is AppOpen.Title -> {
+                playerController.collapse()
+                if ((stacks.getValue(current).lastOrNull() as? DetailsKey)?.item?.let { it.id to it.sourceProviderId } !=
+                    request.item.id to request.item.sourceProviderId
+                ) {
+                    openDetails(request.item)
+                }
+                openRequests.consume(request)
+            }
+            AppOpen.Calendar -> {
+                openRoot(TopLevelDestination.CALENDAR)
+                openRequests.consume(request)
+            }
+            AppOpen.Home -> {
+                openRoot(TopLevelDestination.HOME)
+                openRequests.consume(request)
+            }
+            is AppOpen.Resume -> openRoot(TopLevelDestination.HOME)
+            AppOpen.NewEpisodes -> openRoot(TopLevelDestination.LIBRARY)
+        }
+    }
+
+    SharedTitleRoute(
+        onOpen = { item ->
+            playerController.collapse()
+            openDetails(item)
+        },
+        onSearchTitle = { title ->
+            playerController.collapse()
+            push(SearchQueryKey(title))
+        },
+    )
 
     val homeEntries = entriesByTab.getValue(TopLevelDestination.HOME)
     val shownEntries = if (current == TopLevelDestination.HOME) {

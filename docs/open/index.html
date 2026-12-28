@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="MugenX">
+<meta property="og:description" content="A title shared from MugenX">
+<title>MugenX</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #17130b; color: #ebe1d4; font: 17px/1.5 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(100%, 26rem); padding: 2rem 1.5rem; text-align: center; }
+  .brand { color: #e9c16c; font-weight: 700; letter-spacing: .02em; }
+  h1 { margin: .5rem 0 0; font-size: 1.8rem; line-height: 1.2; overflow-wrap: anywhere; }
+  p { margin: .5rem 0 0; color: #d0c5b4; }
+  a { display: block; margin-top: 1rem; padding: .9rem 1.25rem; border-radius: 2rem; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid #ebe1d4; outline-offset: 3px; }
+  #open { margin-top: 2rem; background: #e9c16c; color: #3f2e00; }
+  #get { color: #e9c16c; border: 1px solid #998f80; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">MugenX</div>
+  <h1 id="title">MugenX</h1>
+  <p id="year"></p>
+  <a id="open" href="mugenx://title">Open in MugenX</a>
+  <a id="get" href="https://github.com/FabioFapi/MugenX/releases/latest">Get the app</a>
+  <p id="hint"></p>
+</main>
+<script>
+  const texts = {
+    en: ["Open in MugenX", "Get the app", "MugenX looks for this title in your sources."],
+    it: ["Apri in MugenX", "Scarica l'app", "MugenX cerca questo titolo nelle tue sorgenti."],
+    de: ["In MugenX öffnen", "App herunterladen", "MugenX sucht diesen Titel in deinen Quellen."],
+    es: ["Abrir en MugenX", "Descargar la app", "MugenX busca este título en tus fuentes."],
+    fr: ["Ouvrir dans MugenX", "Télécharger l'app", "MugenX cherche ce titre dans tes sources."],
+  };
+  const language = (navigator.languages || [navigator.language]).map(l => l.slice(0, 2)).find(l => texts[l]) || "en";
+  const byId = id => document.getElementById(id);
+  document.documentElement.lang = language;
+  [byId("open").textContent, byId("get").textContent, byId("hint").textContent] = texts[language];
+
+  function show() {
+    const shared = new URLSearchParams(location.hash.slice(1));
+    const known = [...shared].filter(([name]) => ["t", "y", "k", "a", "tmdb", "anilist"].includes(name));
+    const title = shared.get("t");
+    byId("open").hidden = !title;
+    byId("open").style.display = title ? "" : "none";
+    byId("hint").style.display = title ? "" : "none";
+    if (!title) return;
+    document.title = title + " · MugenX";
+    byId("title").textContent = title;
+    byId("year").textContent = shared.get("y") || "";
+    byId("open").href = "mugenx://title?" + known.map(([name, value]) => name + "=" + encodeURIComponent(value)).join("&");
+  }
+  addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>

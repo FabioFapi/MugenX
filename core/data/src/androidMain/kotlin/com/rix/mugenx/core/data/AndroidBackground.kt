@@ -38,6 +38,7 @@ class WorkManagerScheduler(private val context: Context) : BackgroundScheduler {
         BackgroundJob.PLUGIN_UPDATE -> PluginUpdateWorker::class.java
         BackgroundJob.TITLE_UPDATE -> TitleUpdateWorker::class.java
         BackgroundJob.AUTO_BACKUP -> AutoBackupWorker::class.java
+        BackgroundJob.UPCOMING_RELEASES -> UpcomingReleasesWorker::class.java
     }
 
     private fun JobConstraints.toWork(): Constraints = Constraints.Builder()
@@ -83,6 +84,9 @@ class PluginUpdateWorker(context: Context, params: WorkerParameters) :
 
 class TitleUpdateWorker(context: Context, params: WorkerParameters) :
     BackgroundJobWorker(context, params, BackgroundJob.TITLE_UPDATE)
+
+class UpcomingReleasesWorker(context: Context, params: WorkerParameters) :
+    BackgroundJobWorker(context, params, BackgroundJob.UPCOMING_RELEASES)
 
 class AndroidNotifier(private val context: Context) : AppNotifier {
     override suspend fun notify(channel: NotificationChannelKind, id: Int, title: String, text: String, bigText: String) {

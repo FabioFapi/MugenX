@@ -156,6 +156,8 @@ fun PlayerOverlayHost(modifier: Modifier = Modifier) {
     PlatformBackHandler(enabled = shown && !inPip, priority = BackPriority.OVERLAY) { leave() }
     SystemMediaControlsEffect(viewModel)
     if (shown) FullScreenPlayerEffect()
+    val frameCapture = remember { VideoFrameCapture() }
+    val takeScreenshot = rememberScreenshotAction { viewModel.takeScreenshot(frameCapture::png) }
 
     DarkPlayerTheme {
         val motion = MaterialTheme.motionScheme
@@ -171,6 +173,7 @@ fun PlayerOverlayHost(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxSize(),
                     resizeMode = preferences.resizeMode,
                     subtitleStyle = preferences.subtitleStyle,
+                    capture = frameCapture,
                 )
                 if (!inPip) {
                     PlayerControls(
@@ -199,6 +202,7 @@ fun PlayerOverlayHost(modifier: Modifier = Modifier) {
                             onSleepMinutes = viewModel::setSleepTimer,
                             onSleepEndOfEpisode = viewModel::sleepAtEndOfEpisode,
                             onCancelSleep = viewModel::cancelSleepTimer,
+                            onScreenshot = takeScreenshot,
                             roomButton = { onOpen -> WatchPartyButton(onClick = onOpen) },
                             roomPanelTitle = { watchPartyTitle() },
                             roomPanel = { WatchPartySideContent() },

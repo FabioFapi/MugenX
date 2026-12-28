@@ -218,4 +218,15 @@ class ExtensionFiltersTest {
         assertEquals(RepositorySummary(offered = 2, installed = 1, updates = 1), summaries[repoA])
         assertEquals(RepositorySummary(offered = 1, installed = 0, updates = 0), summaries[repoB])
     }
+
+    @Test
+    fun withoutAdultContentMarkedPluginsAreLeftOut() {
+        val catalog = listOf(offered(repoA, entry("listed", nsfw = true)), offered(repoA, entry("free", nsfw = true)), offered(repoA, entry("safe")))
+        val installed = listOf(installedFrom(repoA, "listed"), installedFrom(repoA, "marked").copy(nsfw = true), installedFrom(repoA, "plain"))
+        val sections = buildPluginSections(repoA, installed, catalog, emptyList()).withoutAdult()
+
+        assertEquals(listOf("plain"), sections.installed.map { it.plugin.providerId })
+        assertEquals(listOf("safe"), sections.available.map { it.entry.id })
+        assertEquals(false, filterOptionsOf(sections).hasNsfw)
+    }
 }

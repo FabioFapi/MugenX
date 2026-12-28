@@ -12,6 +12,8 @@ import com.rix.mugenx.core.data.importer.ImportMatch
 import com.rix.mugenx.core.data.importer.ImportOptions
 import com.rix.mugenx.core.data.importer.ImportProgress
 import com.rix.mugenx.core.data.importer.ImportSummary
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
+import com.rix.mugenx.core.data.simkl.SimklRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
 import com.rix.mugenx.core.resources.UiText
 import com.rix.mugenx.core.resources.Res
@@ -55,6 +57,8 @@ class ImportViewModel(
     private val providers: ProviderRegistry,
     private val aniList: AniListRepository,
     private val myAnimeList: MyAnimeListRepository,
+    private val kitsu: KitsuRepository,
+    private val simkl: SimklRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -75,7 +79,9 @@ class ImportViewModel(
                 return@launch
             }
             val trackers = backup.titles.any { it.aniListId != null } && aniList.user.value != null ||
-                backup.titles.any { it.malId != null } && myAnimeList.user.value != null
+                backup.titles.any { it.malId != null } && myAnimeList.user.value != null ||
+                backup.titles.any { it.malId != null || it.aniListId != null } &&
+                (kitsu.user.value != null || simkl.enabled && simkl.user.value != null)
             _uiState.value = ImportUiState.Review(backup, emptyList(), 0, updateTrackers = false, trackersAvailable = trackers)
             importer.match(backup.titles).collect { match ->
                 updateReview { it.copy(matches = it.matches + match, searched = it.searched + 1) }

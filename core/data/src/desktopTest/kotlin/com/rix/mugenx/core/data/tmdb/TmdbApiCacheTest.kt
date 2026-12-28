@@ -52,6 +52,16 @@ class TmdbApiCacheTest {
     private suspend fun title(from: TmdbApi = api, language: String = "it-IT") = from.details(TmdbKind.TV, 1, language).name
 
     @Test
+    fun aSeriesAlreadySavedStillHasItsNextEpisode() = runBlocking<Unit> {
+        body = """{"id":1,"name":"Old","next_episode_to_air":{"air_date":"2026-12-30","episode_number":5}}"""
+        title()
+        assertEquals(5, api.tvAiring(1, "it-IT").nextEpisode?.episodeNumber)
+        assertEquals("Old", title())
+        assertEquals(5, api().tvAiring(1, "it-IT").nextEpisode?.episodeNumber)
+        assertEquals(2, calls.get())
+    }
+
+    @Test
     fun anAnswerIsNotAskedAgainForADay() = runBlocking<Unit> {
         title()
         now += DAY - 1
@@ -112,6 +122,17 @@ class TmdbApiCacheTest {
     fun aMissingTitleIsRemembered() = runBlocking<Unit> {
         code = 404
         repeat(2) { assertFailsWith<TmdbNotFoundException> { title() } }
+        assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun onlyWhatTheAppReadsIsSaved() = runBlocking<Unit> {
+        body = """{"season_number":1,"episodes":[{"episode_number":1,"name":"One","vote_average":8.5,"crew":[{"name":"X"}],"guest_stars":[{"name":"Y"}]}]}"""
+        val first = api.season(1, 1, "it-IT")
+        val saved = dao.rows.values.single().body!!
+        assertTrue("crew" !in saved && "guest_stars" !in saved, saved)
+        assertEquals("One" to 8.5, first.episodes.single().let { it.name to it.voteAverage })
+        assertEquals(first, api().season(1, 1, "it-IT"))
         assertEquals(1, calls.get())
     }
 

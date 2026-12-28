@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rix.mugenx.core.data.ContinueWatchingEntry
+import com.rix.mugenx.core.data.open.AppOpen
 import com.rix.mugenx.core.model.HomeSection
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.player.AppPlayerViewModel
@@ -172,6 +173,11 @@ fun HomeScreen(
                 else -> Unit
             }
         }
+    }
+
+    val openRequest by viewModel.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openRequest) {
+        (openRequest as? AppOpen.Resume)?.let { viewModel.findEntry(it, ::resumeEntry) }
     }
 
     fun openDetails(item: MediaItem) {

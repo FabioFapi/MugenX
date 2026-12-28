@@ -28,6 +28,8 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             api(libs.kotlinx.coroutines.swing)
+            implementation(libs.dbus.java.core)
+            implementation(libs.dbus.java.transport.unixsocket)
         }
     }
 }

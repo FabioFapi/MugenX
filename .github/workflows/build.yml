@@ -85,13 +85,19 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Chiavi TMDB e MyAnimeList (facoltative)
+      - name: Chiavi TMDB, MyAnimeList, Simkl e Google (facoltative)
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           if [ -n "$TMDB_API_KEY" ]; then echo "tmdb.apiKey=$TMDB_API_KEY" >> local.properties; fi
           if [ -n "$MAL_CLIENT_ID" ]; then echo "mal.clientId=$MAL_CLIENT_ID" >> local.properties; fi
+          if [ -n "$SIMKL_CLIENT_ID" ]; then echo "simkl.clientId=$SIMKL_CLIENT_ID" >> local.properties; fi
+          if [ -n "$GOOGLE_CLIENT_ID" ]; then echo "google.clientId=$GOOGLE_CLIENT_ID" >> local.properties; fi
+          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then echo "google.clientSecret=$GOOGLE_CLIENT_SECRET" >> local.properties; fi
 
       - name: Chiave di firma
         env:
@@ -148,14 +154,20 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Chiavi TMDB e MyAnimeList (facoltative)
+      - name: Chiavi TMDB, MyAnimeList, Simkl e Google (facoltative)
         shell: bash
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           if [ -n "$TMDB_API_KEY" ]; then echo "tmdb.apiKey=$TMDB_API_KEY" >> local.properties; fi
           if [ -n "$MAL_CLIENT_ID" ]; then echo "mal.clientId=$MAL_CLIENT_ID" >> local.properties; fi
+          if [ -n "$SIMKL_CLIENT_ID" ]; then echo "simkl.clientId=$SIMKL_CLIENT_ID" >> local.properties; fi
+          if [ -n "$GOOGLE_CLIENT_ID" ]; then echo "google.clientId=$GOOGLE_CLIENT_ID" >> local.properties; fi
+          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then echo "google.clientSecret=$GOOGLE_CLIENT_SECRET" >> local.properties; fi
 
       - name: VLC e libmpv (macOS)
         if: runner.os == 'macOS'

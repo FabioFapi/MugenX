@@ -1,7 +1,7 @@
 package com.rix.mugenx.core.sync.tv
 
 import com.rix.mugenx.core.sync.AccountResult
-import com.rix.mugenx.core.sync.SupabaseException
+import com.rix.mugenx.core.sync.SyncException
 import com.rix.mugenx.core.sync.SupabaseProject
 import com.rix.mugenx.core.sync.SyncManager
 import kotlinx.coroutines.NonCancellable
@@ -62,10 +62,10 @@ class TvSignIn(
     }
 
     private suspend fun signIn(request: TvSignInRequest): TvSignInReply {
-        val url = SupabaseProject.normalizeUrl(request.url) ?: return TvSignInReply(false, SupabaseException.Kind.INVALID_PROJECT)
+        val url = SupabaseProject.normalizeUrl(request.url) ?: return TvSignInReply(false, SyncException.Kind.INVALID_PROJECT)
         return when (val result = sync.signIn(SupabaseProject(url, request.anonKey), request.email, request.password)) {
             is AccountResult.Success -> TvSignInReply(true)
-            AccountResult.ConfirmationRequired -> TvSignInReply(false, SupabaseException.Kind.EMAIL_NOT_CONFIRMED)
+            AccountResult.ConfirmationRequired -> TvSignInReply(false, SyncException.Kind.EMAIL_NOT_CONFIRMED)
             is AccountResult.Failure -> TvSignInReply(false, result.kind, result.message)
         }
     }

@@ -10,6 +10,12 @@ import com.rix.mugenx.core.data.LibraryStatus
 import com.rix.mugenx.core.data.anilist.AniListListItem
 import com.rix.mugenx.core.data.anilist.AniListRepository
 import com.rix.mugenx.core.data.anilist.AniListUser
+import com.rix.mugenx.core.data.kitsu.KitsuListItem
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
+import com.rix.mugenx.core.data.kitsu.KitsuUser
+import com.rix.mugenx.core.data.simkl.SimklItem
+import com.rix.mugenx.core.data.simkl.SimklRepository
+import com.rix.mugenx.core.data.simkl.SimklUser
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListListItem
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListUser
@@ -34,8 +40,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Library state: local library entries from the database, the user categories and their titles,
- * the remembered sort order and the AniList and MyAnimeList lists, each downloaded again every time
- * its tab is opened.
+ * the remembered sort order and the AniList, MyAnimeList, Kitsu and Simkl lists, each downloaded again
+ * every time its tab is opened.
  */
 
 class LibraryViewModel(
@@ -44,6 +50,8 @@ class LibraryViewModel(
     private val aniListRepository: AniListRepository,
     private val categoryRepository: LibraryCategoryRepository,
     private val myAnimeListRepository: MyAnimeListRepository,
+    private val kitsuRepository: KitsuRepository,
+    private val simklRepository: SimklRepository,
 ) : ViewModel() {
 
     val categories: StateFlow<List<LibraryCategory>> = categoryRepository.observeCategories()
@@ -92,6 +100,22 @@ class LibraryViewModel(
 
     private var myAnimeListJob: Job? = null
 
+    val kitsuUser: StateFlow<KitsuUser?> = kitsuRepository.user
+
+    private val _kitsu = MutableStateFlow<LoadState<List<KitsuListItem>>>(LoadState.Loading)
+    val kitsu: StateFlow<LoadState<List<KitsuListItem>>> = _kitsu.asStateFlow()
+
+    private var kitsuJob: Job? = null
+
+    val simklUser: StateFlow<SimklUser?> = simklRepository.user
+        .map { it.takeIf { simklRepository.enabled } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, simklRepository.user.value.takeIf { simklRepository.enabled })
+
+    private val _simkl = MutableStateFlow<LoadState<List<SimklItem>>>(LoadState.Loading)
+    val simkl: StateFlow<LoadState<List<SimklItem>>> = _simkl.asStateFlow()
+
+    private var simklJob: Job? = null
+
     fun setStatus(item: MediaItem, status: LibraryStatus) {
         viewModelScope.launch { libraryRepository.setStatus(item, status) }
     }
@@ -119,6 +143,20 @@ class LibraryViewModel(
                 _myAnimeList.value = LoadState.Loading
             }
         }
+        viewModelScope.launch {
+            kitsuRepository.user.map { it?.id }.distinctUntilChanged().drop(1).collect {
+                kitsuJob?.cancel()
+                kitsuJob = null
+                _kitsu.value = LoadState.Loading
+            }
+        }
+        viewModelScope.launch {
+            simklRepository.user.map { it?.id }.distinctUntilChanged().drop(1).collect {
+                simklJob?.cancel()
+                simklJob = null
+                _simkl.value = LoadState.Loading
+            }
+        }
     }
 
     fun refreshAniList() = loadAniList(showLoading = _aniList.value !is LoadState.Success)
@@ -133,6 +171,38 @@ class LibraryViewModel(
             _aniList.value = runCatching { aniListRepository.list() }.fold(
                 onSuccess = { LoadState.Success(it) },
                 onFailure = { previous as? LoadState.Success ?: LoadState.Error(UiText.from(it, Res.string.anilist_error_unavailable)) },
+            )
+        }
+    }
+
+    fun refreshKitsu() = loadKitsu(showLoading = _kitsu.value !is LoadState.Success)
+
+    fun loadKitsu() = loadKitsu(showLoading = true)
+
+    private fun loadKitsu(showLoading: Boolean) {
+        if (kitsuJob?.isActive == true) return
+        if (showLoading) _kitsu.value = LoadState.Loading
+        kitsuJob = viewModelScope.launch {
+            val previous = _kitsu.value
+            _kitsu.value = runCatching { kitsuRepository.list() }.fold(
+                onSuccess = { LoadState.Success(it) },
+                onFailure = { previous as? LoadState.Success ?: LoadState.Error(UiText.from(it, Res.string.kitsu_error_unavailable)) },
+            )
+        }
+    }
+
+    fun refreshSimkl() = loadSimkl(showLoading = _simkl.value !is LoadState.Success)
+
+    fun loadSimkl() = loadSimkl(showLoading = true)
+
+    private fun loadSimkl(showLoading: Boolean) {
+        if (simklJob?.isActive == true) return
+        if (showLoading) _simkl.value = LoadState.Loading
+        simklJob = viewModelScope.launch {
+            val previous = _simkl.value
+            _simkl.value = runCatching { simklRepository.list() }.fold(
+                onSuccess = { LoadState.Success(it) },
+                onFailure = { previous as? LoadState.Success ?: LoadState.Error(UiText.from(it, Res.string.simkl_error_unavailable)) },
             )
         }
     }

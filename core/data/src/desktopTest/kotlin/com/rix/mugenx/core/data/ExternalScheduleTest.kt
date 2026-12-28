@@ -32,6 +32,7 @@ class ExternalScheduleTest {
     private val to = LocalDate(2026, 12, 7).startOfDayEpochMillis(zone)
     private val requests = mutableListOf<String>()
     @Volatile private var failing: String? = null
+    @Volatile private var fifthName = "Five"
 
     private val client = HttpClient(OkHttp) {
         expectSuccess = false
@@ -47,10 +48,16 @@ class ExternalScheduleTest {
                         "last_episode_to_air":{"air_date":"2026-11-25","episode_number":4,"season_number":2}}"""
                     path == "/3/tv/100/season/2" -> """{"episodes":[
                         {"air_date":"2026-11-25","episode_number":4,"name":"Four"},
-                        {"air_date":"2026-12-02","episode_number":5,"name":"Five"},
+                        {"air_date":"2026-12-02","episode_number":5,"name":"$fifthName"},
                         {"air_date":"2026-12-09","episode_number":6,"name":"Six"}]}"""
                     request.url.host == "graphql.anilist.co" && "idMal_in" in body ->
                         """{"data":{"Page":{"media":[{"id":21,"idMal":30}]}}}"""
+                    request.url.host == "graphql.anilist.co" && "isAdult" in body ->
+                        """{"data":{"Page":{"pageInfo":{"hasNextPage":false},"airingSchedules":[
+                            {"airingAt":${(from / 1000) + 86_400},"episode":7,"media":{"id":50,"isAdult":false,"popularity":9,"seasonYear":2024,
+                                "title":{"english":"Title n","romaji":"Rei","native":null},"synonyms":[]}},
+                            {"airingAt":${(from / 1000) + 86_400},"episode":8,"media":{"id":51,"isAdult":true,"popularity":9,"seasonYear":2024,
+                                "title":{"english":"Title n","romaji":null,"native":null},"synonyms":[]}}]}}}"""
                     request.url.host == "graphql.anilist.co" ->
                         """{"data":{"Page":{"pageInfo":{"hasNextPage":false},"airingSchedules":[
                             {"mediaId":21,"airingAt":${(from / 1000) + 3 * 86_400 + 3600},"episode":1100}]}}}"""
@@ -97,6 +104,21 @@ class ExternalScheduleTest {
         assertTrue(releases.single().hasTime)
         assertEquals("a", releases.single().item.id)
         assertTrue(requests.none { it.startsWith("/3/") }, "anime with an id do not hit TMDB: $requests")
+    }
+
+    @Test
+    fun animeWithoutIdsGetAniListAiringTimesByName() = runBlocking {
+        val releases = repo.releases(listOf(details("n", MediaType.ANIME, ExternalIds())), from, to, zone, "it-IT")
+        assertEquals(listOf(7), releases.map { it.episodeNumber })
+        assertTrue(releases.single().hasTime)
+        assertTrue(requests.none { it.startsWith("/3/") }, "found by name, TMDB is not needed: $requests")
+    }
+
+    @Test
+    fun aNameThatOnlyRepeatsTheNumberIsLeftOut() = runBlocking {
+        fifthName = "Episodio 5"
+        val releases = repo.releases(listOf(details("s", MediaType.TV_SHOW, ExternalIds(tmdb = "tv/100"))), from, to, zone, "it-IT")
+        assertEquals("S2", releases.single().note)
     }
 
     @Test

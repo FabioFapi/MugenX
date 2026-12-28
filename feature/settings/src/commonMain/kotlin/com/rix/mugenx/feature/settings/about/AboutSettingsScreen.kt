@@ -1,5 +1,9 @@
 package com.rix.mugenx.feature.settings.about
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +28,8 @@ import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.component.SettingsCard
 import com.rix.mugenx.core.ui.component.SettingsGroup
 import com.rix.mugenx.core.ui.component.SettingsListItem
+import com.rix.mugenx.core.ui.platform.PlatformBackHandler
+import com.rix.mugenx.core.ui.platform.rememberExternalLauncher
 import com.rix.mugenx.feature.settings.SettingsSubScreen
 import com.rix.mugenx.feature.settings.platform.rememberCopyText
 import com.rix.mugenx.feature.settings.platform.systemDescription
@@ -30,8 +37,11 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /**
- * About: the app and its version, the legal notice and the technical details to paste in a bug report.
+ * About: the app and its version, the pages with the changelog and the privacy policy, the legal
+ * notice, the technical details to paste in a bug report and the [ProjectSection].
  */
+
+private enum class AboutPage { MAIN, CHANGELOG, PRIVACY }
 
 @Composable
 fun AboutSettingsScreen(
@@ -39,12 +49,38 @@ fun AboutSettingsScreen(
     modifier: Modifier = Modifier,
     config: UpdateConfig = koinInject(),
 ) {
+    var page by rememberSaveable { mutableStateOf(AboutPage.MAIN) }
+    val closePage = { page = AboutPage.MAIN }
+    PlatformBackHandler(enabled = page != AboutPage.MAIN, onBack = closePage)
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+        modifier = modifier,
+        label = "about-page",
+    ) { shown ->
+        when (shown) {
+            AboutPage.MAIN -> AboutMainPage(onBack = onBack, onOpen = { page = it }, config = config)
+            AboutPage.CHANGELOG -> AppDocumentScreen(stringResource(Res.string.settings_changelog), CHANGELOG_FILE, closePage)
+            AboutPage.PRIVACY -> AppDocumentScreen(
+                title = stringResource(Res.string.settings_privacy_policy),
+                file = privacyPolicyFile(currentLocaleTag()),
+                onBack = closePage,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutMainPage(onBack: () -> Unit, onOpen: (AboutPage) -> Unit, config: UpdateConfig) {
     val copyText = rememberCopyText()
+    val external = rememberExternalLauncher()
     var showLegal by remember { mutableStateOf(false) }
     var debugInfoCopied by remember { mutableStateOf(false) }
     val appName = stringResource(Res.string.app_name)
 
-    SettingsSubScreen(title = stringResource(Res.string.settings_about), onBack = onBack, modifier = modifier) {
+    SettingsSubScreen(title = stringResource(Res.string.settings_about), onBack = onBack) {
         SettingsGroup {
             SettingsCard {
                 Column(
@@ -65,6 +101,16 @@ fun AboutSettingsScreen(
 
         SettingsGroup(title = stringResource(Res.string.settings_about_info)) {
             SettingsListItem(
+                title = stringResource(Res.string.settings_changelog),
+                subtitle = stringResource(Res.string.settings_changelog_summary),
+                onClick = { onOpen(AboutPage.CHANGELOG) },
+            )
+            SettingsListItem(
+                title = stringResource(Res.string.settings_privacy_policy),
+                subtitle = stringResource(Res.string.settings_privacy_policy_summary),
+                onClick = { onOpen(AboutPage.PRIVACY) },
+            )
+            SettingsListItem(
                 title = stringResource(Res.string.settings_legal),
                 subtitle = stringResource(Res.string.settings_legal_summary),
                 onClick = { showLegal = true },
@@ -80,6 +126,8 @@ fun AboutSettingsScreen(
                 },
             )
         }
+
+        ProjectSection(onOpenUrl = external::openUri)
     }
 
     if (showLegal) {

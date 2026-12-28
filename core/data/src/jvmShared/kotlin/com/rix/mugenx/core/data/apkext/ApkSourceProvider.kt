@@ -15,6 +15,7 @@ import com.rix.mugenx.core.model.PagedResult
 import com.rix.mugenx.core.model.ProviderCatalog
 import com.rix.mugenx.core.model.SearchQuery
 import com.rix.mugenx.core.model.Season
+import com.rix.mugenx.core.data.DeclaresAdultContent
 import com.rix.mugenx.core.providerapi.ContentProvider
 import com.rix.mugenx.core.providerapi.FilterOption
 import com.rix.mugenx.core.providerapi.PROVIDER_API_VERSION
@@ -73,6 +74,8 @@ import org.jetbrains.compose.resources.getString
  * completed through getVideoUrl (library 14) or resolveVideo (16+), several at a time. Videos that
  * need the extension's local server play through it (HttpServer).
  *
+ * Type: sources do not say whether a title is a film, a series or an anime (see ApkTitleType.kt).
+ *
  * Versions: subtitled and dubbed are the seasons of a title with the same number and a label each
  * (see ApkVersions.kt), as in the native providers. When one episode has several, those that are
  * not subtitled carry their version in the id; when each version is a title of its own, the page
@@ -83,7 +86,8 @@ internal class ApkSourceProvider(
     providerId: String,
     displayName: String,
     private val libVersion: Double,
-) : ContentProvider {
+    override val adultContent: Boolean = false,
+) : ContentProvider, DeclaresAdultContent {
     override val metadata = ProviderMetadata(
         id = providerId,
         displayName = displayName,
@@ -193,6 +197,7 @@ internal class ApkSourceProvider(
         val makers = listOfNotNull(details.author, details.artist).filter { it.isNotBlank() }.distinct()
         MediaDetails(
             item = item.copy(
+                type = typeOf(anime.url, genresOf(details)),
                 title = details.titleOrNull()?.let { versionedTitle(it).name } ?: item.title,
                 year = item.year ?: description.year,
                 posterUrl = details.thumbnail_url ?: item.posterUrl,
@@ -508,12 +513,14 @@ internal class ApkSourceProvider(
     private fun SAnime.toItem(): MediaItem = MediaItem(
         id = encode(url, Extra(memo = memo.takeIf { it.isNotEmpty() }, seasons = fetch_type == FetchType.Seasons)),
         sourceProviderId = metadata.id,
-        type = MediaType.ANIME,
+        type = typeOf(url, genresOf(this)),
         title = titleOrNull() ?: url,
         posterUrl = thumbnail_url,
         backdropUrl = background_url,
         year = null,
     )
+
+    private fun typeOf(url: String, genres: List<String>): MediaType = titleType(source.name, url, genres)
 
     private fun SAnime.titleOrNull(): String? = runCatching { title }.getOrNull()?.takeIf { it.isNotBlank() }
 

@@ -5,6 +5,11 @@ import com.rix.mugenx.core.data.CategoryStep
 import com.rix.mugenx.core.data.HomeLayoutRepository
 import com.rix.mugenx.core.data.HomeLayoutRow
 import com.rix.mugenx.core.data.LibraryRepository
+import com.rix.mugenx.core.database.InstalledPluginEntity
+import com.rix.mugenx.core.database.InstalledPluginDao
+import com.rix.mugenx.core.data.profile.ProfileRepository
+import com.rix.mugenx.core.data.ProviderRegistry
+import com.rix.mugenx.core.data.AdultContentRepository
 import com.rix.mugenx.core.data.OwnRow
 import com.rix.mugenx.core.data.ProviderAggregator
 import com.rix.mugenx.core.model.CatalogNode
@@ -165,6 +170,40 @@ class HomeLoadingTest {
             assertEquals(listOf("today"), viewModel.airingToday.until { it.isNotEmpty() }.map { it.item.id })
             assertEquals(setOf("today", "another day"), source.details.toSet())
             assertEquals(2, source.details.size)
+        }
+    }
+
+    @Test
+    fun adultSourcesAndTheirTitlesAreHiddenUntilTheProfileShowsThem() {
+        val safe = Source("safe", 2)
+        val adult = Source("apk:adult:1", 2)
+        homeWithKoin(adult, safe) { viewModel, koin ->
+            val library = koin.get<LibraryRepository>()
+            val registry = koin.get<ProviderRegistry>()
+            val content = koin.get<AdultContentRepository>()
+            val profiles = koin.get<ProfileRepository>()
+            koin.get<InstalledPluginDao>().upsert(InstalledPluginEntity("apk:adult", "Adult", "r", "d", "c", "f", true, 0, nsfw = true))
+            library.setStatus(safe.title("plan"), LibraryStatus.PLAN_TO_WATCH)
+            library.setStatus(adult.title("plan"), LibraryStatus.PLAN_TO_WATCH)
+            suspend fun visible(vararg ids: String) {
+                registry.enabledProvidersFlow().until { list -> list.map { it.metadata.id }.toSet() == ids.toSet() }
+                library.observeWatchlist().until { list -> list.map { it.item.sourceProviderId }.toSet() == ids.toSet() }
+            }
+
+            visible("safe")
+            viewModel.shown(2, "safe")
+            content.setShown(true)
+            visible("safe", "apk:adult:1")
+            viewModel.selectHomeProvider("apk:adult:1")
+            viewModel.shown(2, "apk:adult:1")
+
+            content.setShown(false)
+            visible("safe")
+            viewModel.shown(2, "safe")
+            content.setShown(true)
+
+            profiles.select(profiles.create("Anna", 1).id)
+            registry.enabledProvidersFlow().until { list -> list.map { it.metadata.id } == listOf("safe") }
         }
     }
 

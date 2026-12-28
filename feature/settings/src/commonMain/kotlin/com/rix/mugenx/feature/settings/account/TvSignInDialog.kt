@@ -87,7 +87,7 @@ internal fun TvSignInContent(
         Box(modifier = Modifier.size(QrSize), contentAlignment = Alignment.Center) {
             when {
                 denied -> Hint(stringResource(Res.string.tv_sign_in_no_permission))
-                state is TvSignInState.Waiting -> QrCode(state.code.uri, Modifier.fillMaxSize())
+                state is TvSignInState.Waiting -> QrCode(state.code.uri, stringResource(Res.string.tv_sign_in_title), Modifier.fillMaxSize())
                 state == TvSignInState.NoNetwork -> Hint(stringResource(Res.string.tv_sign_in_no_network))
                 else -> CircularProgressIndicator()
             }
@@ -149,9 +149,8 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun QrCode(text: String, modifier: Modifier = Modifier) {
+internal fun QrCode(text: String, label: String, modifier: Modifier = Modifier) {
     val rows = remember(text) { qrCode(text) }
-    val label = stringResource(Res.string.tv_sign_in_title)
     Canvas(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).semantics { contentDescription = label }) {
         val modules = rows.size + 2 * QuietZone
         val side = (size.minDimension / modules).toInt().coerceAtLeast(1).toFloat()

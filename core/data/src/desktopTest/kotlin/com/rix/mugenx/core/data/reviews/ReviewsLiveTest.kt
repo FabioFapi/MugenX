@@ -12,6 +12,7 @@ import com.rix.mugenx.core.model.ExternalIds
 import com.rix.mugenx.core.model.MediaDetails
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
+import com.rix.mugenx.core.network.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
@@ -30,7 +31,7 @@ class ReviewsLiveTest {
     private val client = HttpClient(OkHttp) { expectSuccess = false }
     private val tmdbApi = TmdbApi(client, json, TmdbConfig(key))
     private val aniListApi = AniListApi(client, json)
-    private val repo = TitleReviewsRepository(tmdbApi, aniListApi, MyAnimeListApi(client, json, MyAnimeListConfig()), JikanApi(client, json), RatingsRepository(MemoryStore(), tmdbApi, aniListApi))
+    private val repo = TitleReviewsRepository(tmdbApi, aniListApi, MyAnimeListApi(client, json, MyAnimeListConfig()), JikanApi(client, json), RatingsRepository(MemoryStore(), tmdbApi, aniListApi, MyAnimeListApi(client, json, MyAnimeListConfig()), SettingsRepository(MemoryStore())))
 
     private fun details(title: String, type: MediaType, year: Int?, ids: ExternalIds) = MediaDetails(
         item = MediaItem("id-$title", "test.provider", type, title, null, null, year),
@@ -78,10 +79,10 @@ class ReviewsLiveTest {
         check("AU film", details("Kimi no Na wa.", MediaType.ANIME, 2016, ExternalIds(aniList = 21519)), 372058, TmdbKind.MOVIE)
 
     @Test fun `solo titolo e anno, nessun id`() =
-        check("solo titolo", details("Lazarus", MediaType.ANIME, 2025, ExternalIds()), 231003)
+        check("solo titolo", details("Lazarus", MediaType.TV_SHOW, 2025, ExternalIds()), 231003)
 
-    @Test fun `titolo romaji senza id`() =
-        check("romaji", details("Tensei Goblin Dakedo Shitsumon Aru?", MediaType.ANIME, null, ExternalIds()), 316694)
+    @Test fun `anime senza id, niente TMDB`() =
+        check("romaji", details("Tensei Goblin Dakedo Shitsumon Aru?", MediaType.ANIME, null, ExternalIds()), null)
 
     @Test fun `titolo inventato non abbina niente`() =
         check("inventato", details("Zxqv Titolo Che Non Esiste", MediaType.TV_SHOW, 2020, ExternalIds()), null)

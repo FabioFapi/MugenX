@@ -70,6 +70,7 @@ enum class PosterSizeOption(val scale: Float) {
         fun defaultFor(isTv: Boolean): PosterSizeOption = if (isTv) SMALL else MEDIUM
     }
 }
+enum class AnimeRatingOption { ANILIST, MYANIMELIST, BOTH }
 enum class LibrarySortOption { RECENTLY_ADDED, TITLE, STATUS }
 
 enum class SearchResultsViewOption { BY_PROVIDER, GRID }
@@ -96,6 +97,7 @@ data class AppPreferences(
     val darkMode: DarkModeOption = DarkModeOption.SYSTEM,
     val usePureBlack: Boolean = false,
     val expressiveAvatars: Boolean = true,
+    val animeRating: AnimeRatingOption = AnimeRatingOption.ANILIST,
     val contentLayout: ContentLayoutOption = ContentLayoutOption.GRID,
     val confirmExit: Boolean = false,
     val posterSize: PosterSizeOption? = null,
@@ -122,6 +124,8 @@ data class AppPreferences(
     val seekSeconds: Int = 10,
     val aniListAutoProgress: Boolean = true,
     val myAnimeListAutoProgress: Boolean = true,
+    val kitsuAutoProgress: Boolean = true,
+    val simklAutoProgress: Boolean = true,
     val aniSkipAuto: Boolean = false,
     val homeProviderFilter: String? = null,
     val homeLayouts: Map<String, String> = emptyMap(),
@@ -168,6 +172,7 @@ private object Keys {
     val DARK_MODE = stringPreferencesKey("dark_mode")
     val PURE_BLACK = booleanPreferencesKey("pure_black")
     val EXPRESSIVE_AVATARS = booleanPreferencesKey("expressive_avatars")
+    val ANIME_RATING = stringPreferencesKey("anime_rating")
     val CONTENT_LAYOUT = stringPreferencesKey("content_layout")
     val CONFIRM_EXIT = booleanPreferencesKey("confirm_exit")
     val POSTER_SIZE = stringPreferencesKey("poster_size")
@@ -199,6 +204,8 @@ private object Keys {
     val SEEK_SECONDS = intPreferencesKey("seek_seconds")
     val ANILIST_AUTO_PROGRESS = booleanPreferencesKey("anilist_auto_progress")
     val MYANIMELIST_AUTO_PROGRESS = booleanPreferencesKey("myanimelist_auto_progress")
+    val KITSU_AUTO_PROGRESS = booleanPreferencesKey("kitsu_auto_progress")
+    val SIMKL_AUTO_PROGRESS = booleanPreferencesKey("simkl_auto_progress")
     val ANISKIP_AUTO = booleanPreferencesKey("aniskip_auto")
     val HOME_PROVIDER_FILTER = stringPreferencesKey("home_provider_filter")
     val HIDDEN_HOME_ROWS = stringSetPreferencesKey("hidden_home_rows")
@@ -229,10 +236,11 @@ private object Keys {
     fun of(section: SettingsSection): List<Preferences.Key<*>> = when (section) {
         SettingsSection.GENERAL -> listOf(
             SEARCH_SUGGESTIONS, SEARCH_RESULTS_VIEW, SEARCH_SHOW_RECENT_ITEMS, EPISODE_UPDATE_CHECK, INCOGNITO,
+            CLOSE_TO_TRAY,
         )
         SettingsSection.APPEARANCE -> listOf(
             DYNAMIC_COLOR, DARK_MODE, PURE_BLACK, CONTENT_LAYOUT, LIBRARY_LAYOUT, CONFIRM_EXIT, POSTER_SIZE, PRIMARY_COLOR,
-            PRIMARY_COLOR_CUSTOM, CLOSE_TO_TRAY, EXPRESSIVE_AVATARS,
+            PRIMARY_COLOR_CUSTOM, EXPRESSIVE_AVATARS, ANIME_RATING,
         )
         SettingsSection.PLAYER -> listOf(
             RESIZE_MODE, PLAYBACK_SPEED, USE_EXTERNAL_PLAYER, EXTERNAL_PLAYER, BUFFER_SIZE, PREFER_SOFTWARE_DECODING,
@@ -264,6 +272,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     fun setDarkMode(option: DarkModeOption) = edit { it[Keys.DARK_MODE] = option.name }
     fun setPureBlack(enabled: Boolean) = edit { it[Keys.PURE_BLACK] = enabled }
     fun setExpressiveAvatars(enabled: Boolean) = edit { it[Keys.EXPRESSIVE_AVATARS] = enabled }
+    fun setAnimeRating(option: AnimeRatingOption) = edit { it[Keys.ANIME_RATING] = option.name }
     fun setContentLayout(option: ContentLayoutOption) = edit { it[Keys.CONTENT_LAYOUT] = option.name }
     fun setConfirmExit(enabled: Boolean) = edit { it[Keys.CONFIRM_EXIT] = enabled }
     fun setPosterSize(option: PosterSizeOption) = edit { it[Keys.POSTER_SIZE] = option.name }
@@ -303,6 +312,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     fun setAniListAutoProgress(enabled: Boolean) = edit { it[Keys.ANILIST_AUTO_PROGRESS] = enabled }
 
     fun setMyAnimeListAutoProgress(enabled: Boolean) = edit { it[Keys.MYANIMELIST_AUTO_PROGRESS] = enabled }
+
+    fun setKitsuAutoProgress(enabled: Boolean) = edit { it[Keys.KITSU_AUTO_PROGRESS] = enabled }
+
+    fun setSimklAutoProgress(enabled: Boolean) = edit { it[Keys.SIMKL_AUTO_PROGRESS] = enabled }
     fun setAniSkipAuto(enabled: Boolean) = edit { it[Keys.ANISKIP_AUTO] = enabled }
 
     fun setHomeProviderFilter(providerId: String?) = edit {
@@ -378,6 +391,7 @@ private fun Preferences.toAppPreferences() = AppPreferences(
     darkMode = enum(Keys.DARK_MODE, DarkModeOption.SYSTEM),
     usePureBlack = this[Keys.PURE_BLACK] ?: false,
     expressiveAvatars = this[Keys.EXPRESSIVE_AVATARS] ?: true,
+    animeRating = enum(Keys.ANIME_RATING, AnimeRatingOption.ANILIST),
     contentLayout = enum(Keys.CONTENT_LAYOUT, ContentLayoutOption.GRID),
     confirmExit = this[Keys.CONFIRM_EXIT] ?: false,
     posterSize = this[Keys.POSTER_SIZE]?.let { runCatching { enumValueOf<PosterSizeOption>(it) }.getOrNull() },
@@ -411,6 +425,8 @@ private fun Preferences.toAppPreferences() = AppPreferences(
     seekSeconds = this[Keys.SEEK_SECONDS] ?: 10,
     aniListAutoProgress = this[Keys.ANILIST_AUTO_PROGRESS] ?: true,
     myAnimeListAutoProgress = this[Keys.MYANIMELIST_AUTO_PROGRESS] ?: true,
+    kitsuAutoProgress = this[Keys.KITSU_AUTO_PROGRESS] ?: true,
+    simklAutoProgress = this[Keys.SIMKL_AUTO_PROGRESS] ?: true,
     aniSkipAuto = this[Keys.ANISKIP_AUTO] ?: false,
     homeProviderFilter = this[Keys.HOME_PROVIDER_FILTER],
     homeLayouts = asMap().entries

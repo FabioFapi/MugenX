@@ -40,6 +40,7 @@ internal class DesktopApkExtensionLoader(
             libVersion = libVersion,
             signature = signature,
             sources = instantiateSources(classNames, classLoader),
+            nsfw = manifest.metaData[METADATA_NSFW]?.let { runCatching { Integer.decode(it) }.getOrNull() } == 1,
         )
     }
 

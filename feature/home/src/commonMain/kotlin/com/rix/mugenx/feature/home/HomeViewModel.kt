@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +49,8 @@ import kotlinx.coroutines.launch
 import com.rix.mugenx.core.common.currentLocaleTag
 import com.rix.mugenx.core.data.ExternalScheduleRepository
 import com.rix.mugenx.core.data.FollowedReleases
+import com.rix.mugenx.core.data.open.AppOpen
+import com.rix.mugenx.core.data.open.AppOpenRequests
 import com.rix.mugenx.core.data.HomeLayout
 import com.rix.mugenx.core.data.HomeLayoutRepository
 import com.rix.mugenx.core.data.HomeLayoutRow
@@ -112,6 +115,7 @@ class HomeViewModel(
     titleUpdates: TitleUpdatesRepository,
     externalSchedule: ExternalScheduleRepository,
     private val layouts: HomeLayoutRepository,
+    private val openRequests: AppOpenRequests,
 ) : ViewModel() {
 
     private val _rawState = MutableStateFlow<LoadState<SourceHome>>(LoadState.Loading)
@@ -378,6 +382,17 @@ class HomeViewModel(
 
     fun resolvePlayback(item: MediaItem, onResolved: (List<PlaybackSource>) -> Unit) {
         viewModelScope.launch { onResolved(aggregator.loadLinks(item)) }
+    }
+
+    val openRequest: StateFlow<AppOpen?> = openRequests.pending
+
+    fun findEntry(request: AppOpen.Resume, onFound: (ContinueWatchingEntry) -> Unit) {
+        viewModelScope.launch {
+            aggregator.awaitInstalled()
+            val entry = playbackProgressRepository.observeContinueWatching().first().firstOrNull { it.key == request.entryKey }
+            openRequests.consume(request)
+            entry?.let(onFound)
+        }
     }
 
     fun resolveContinueWatching(

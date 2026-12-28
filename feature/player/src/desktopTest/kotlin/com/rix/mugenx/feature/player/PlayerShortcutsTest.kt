@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -32,10 +34,14 @@ import com.rix.mugenx.core.player.PlayerTracks
 import com.rix.mugenx.core.player.StreamHeaders
 import com.rix.mugenx.core.player.TrackKind
 import com.rix.mugenx.core.player.TrackOption
+import com.rix.mugenx.core.resources.Res
+import com.rix.mugenx.core.resources.player_screenshot
 import com.rix.mugenx.core.ui.device.LocalIsDesktop
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -127,6 +133,7 @@ class PlayerShortcutsTest {
                                 onAddSubtitle = {},
                                 onShiftSubtitles = { called += "shift $it" },
                                 onResetSubtitleOffset = {},
+                                onScreenshot = { called += "screenshot" },
                                 castButton = {},
                                 roomPanel = {
                                     Text("room panel")
@@ -204,6 +211,15 @@ class PlayerShortcutsTest {
         assertEquals(listOf("next", "previous", "shift 100", "shift -100", "resize", "collapse"), called)
         press(Key.N, Key.CtrlLeft)
         assertEquals(6, called.size)
+    }
+
+    @Test
+    fun theScreenshotHasAKeyAndAButton() = runPlayer {
+        press(Key.S, Key.ShiftLeft)
+        assertEquals(listOf("screenshot"), called)
+        assertEquals(300_000L, engine.currentPosition)
+        onNodeWithContentDescription(runBlocking { getString(Res.string.player_screenshot) }).performClick()
+        assertEquals(listOf("screenshot", "screenshot"), called)
     }
 
     @Test

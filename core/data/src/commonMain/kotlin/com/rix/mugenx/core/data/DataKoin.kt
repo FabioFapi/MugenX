@@ -1,5 +1,7 @@
 package com.rix.mugenx.core.data
 
+import com.rix.mugenx.core.data.open.AppOpenRequests
+import com.rix.mugenx.core.data.share.SharedTitleRequests
 import com.rix.mugenx.core.data.profile.PROFILE_STORE_NAME
 import com.rix.mugenx.core.data.profile.ProfileDataStores
 import com.rix.mugenx.core.data.profile.ProfileRepository
@@ -14,6 +16,9 @@ import com.rix.mugenx.core.data.aniskip.AniSkipApi
 import com.rix.mugenx.core.data.aniskip.AniSkipRepository
 import com.rix.mugenx.core.data.backup.AUTO_BACKUP_STORE_NAME
 import com.rix.mugenx.core.data.importer.ExternalImportRepository
+import com.rix.mugenx.core.data.kitsu.KITSU_STORE_NAME
+import com.rix.mugenx.core.data.kitsu.KitsuApi
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
 import com.rix.mugenx.core.data.myanimelist.MYANIMELIST_STORE_NAME
 import com.rix.mugenx.core.data.myanimelist.JikanApi
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListApi
@@ -26,6 +31,10 @@ import com.rix.mugenx.core.data.reviews.TitleReviewsRepository
 import com.rix.mugenx.core.data.metadata.TitleMetadataRepository
 import com.rix.mugenx.core.data.people.PeopleRepository
 import com.rix.mugenx.core.data.people.SourceTitleFinder
+import com.rix.mugenx.core.data.simkl.SIMKL_STORE_NAME
+import com.rix.mugenx.core.data.simkl.SimklApi
+import com.rix.mugenx.core.data.simkl.SimklConfig
+import com.rix.mugenx.core.data.simkl.SimklRepository
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.database.databaseModule
@@ -48,23 +57,31 @@ val dataModule = module {
     singleOf(::ProfileRepository)
     singleOf(::BackupRepository)
     singleOf(::ExtensionRepository)
+    singleOf(::AdultContentRepository)
     singleOf(::LibraryRepository)
-    single { PlaybackProgressRepository(get(), get(), get()) }
+    single { PlaybackProgressRepository(get(), get(), get(), get()) }
     singleOf(::SearchHistoryRepository)
     singleOf(::RecentSearchItemsRepository)
     single { AniListApi(get(), get()) }
     single { AniListRepository(get<ProfileDataStores>().create(ANILIST_STORE_NAME), get()) }
     single { MyAnimeListApi(get(), get(), getOrNull() ?: MyAnimeListConfig()) }
     single { MyAnimeListRepository(get<ProfileDataStores>().create(MYANIMELIST_STORE_NAME), get()) }
+    single { KitsuApi(get(), get()) }
+    single { KitsuRepository(get<ProfileDataStores>().create(KITSU_STORE_NAME), get()) }
+    single { SimklApi(get(), get(), getOrNull() ?: SimklConfig()) }
+    single { SimklRepository(get<ProfileDataStores>().create(SIMKL_STORE_NAME), get(), get()) }
     single { TmdbApi(get(), get(), getOrNull() ?: TmdbConfig(), get()) }
-    single { RatingsRepository(get<PreferenceStoreFactory>().create(RatingsRepository.STORE_NAME), get(), get()) }
+    single { SharedTitleRequests() }
+    single { AppOpenRequests() }
+    single { RatingsRepository(get<PreferenceStoreFactory>().create(RatingsRepository.STORE_NAME), get(), get(), get(), get()) }
     single { JikanApi(get(), get()) }
     single { TitleReviewsRepository(get(), get(), get(), get(), get()) }
     single { TitleMetadataRepository(get(), get(), get()) }
-    single { ExternalScheduleRepository(get(), get()) }
+    single { AiringAnimeRepository(get(), get<PreferenceStoreFactory>().create(AiringAnimeRepository.STORE_NAME)) }
+    single { ExternalScheduleRepository(get(), get(), get()) }
     single { AniSkipApi(get(), get()) }
     singleOf(::AniSkipRepository)
-    single { ProviderRegistry(get(), get()) }
+    single { ProviderRegistry(get(), get(), get()) }
     single { ProviderAggregator(get()) }
     singleOf(::PeopleRepository)
     singleOf(::SourceTitleFinder)
@@ -80,7 +97,10 @@ val dataModule = module {
     single { TitleUpdatesRepository(get(), get(), get()) }
     single { TitleUpdateScheduler(get(), get()) }
     single { TitleUpdateJob(get(), get(), get(), getOrNull()) }
-    single { BackgroundJobRunner(get(), get()) { get<AutoBackupManager>() } }
+    single {
+        UpcomingReleasesRepository(get<PreferenceStoreFactory>().create(UpcomingReleasesRepository.STORE_NAME), get(), get(), get(), get(), get())
+    }
+    single { BackgroundJobRunner(get(), get(), get()) { get<AutoBackupManager>() } }
     single {
         val profiles: ProfileRepository = get()
         val databases: ProfileDatabases = get()

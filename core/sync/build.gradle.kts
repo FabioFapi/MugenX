@@ -5,7 +5,8 @@ plugins {
 }
 
 /*
- * Cloud sync on the user's own Supabase project ("bring your own server", like the rooms Worker):
+ * Cloud sync on the user's own Supabase project, WebDAV server or Google Drive ("bring your own
+ * server", like the rooms Worker). On WebDAV and Drive every device writes one file and merges the others'. On Supabase:
  * email/password accounts (several, also on different projects, with switching) and sync of the
  * local data (library, progress, history, settings, repositories, plugins…) through one table
  * protected by row level security. Talks to Supabase's REST APIs (Auth and PostgREST) with the

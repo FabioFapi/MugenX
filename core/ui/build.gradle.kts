@@ -47,9 +47,11 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             api(compose.desktop.common)
+            implementation(libs.dbus.java.core)
         }
         getByName("desktopTest").dependencies {
             implementation(kotlin("test"))
+            implementation(libs.dbus.java.transport.unixsocket)
             @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
             implementation(compose.uiTest)
             implementation(compose.desktop.currentOs)

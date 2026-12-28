@@ -277,7 +277,7 @@ class SyncAdapters(
         override val kind: String = PROFILE_KIND
         override val changes: Flow<Any?> = profiles.profiles
 
-        override suspend fun localRecords(): List<LocalRecord> = profiles.current().filter { !it.isMain || it.name != null }
+        override suspend fun localRecords(): List<LocalRecord> = profiles.current().filter { it.isCustomized }
             .map { LocalRecord(it.id, json.encodeToJsonElement(Profile.serializer(), it), null) }
 
         override suspend fun apply(key: String, payload: JsonElement) {

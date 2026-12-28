@@ -41,13 +41,14 @@ fun MediaListRow(
     supportingText: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().focusHighlightRow().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MediaCover(title = title, posterUrl = posterUrl, modifier = Modifier.width(56.dp))
-        Column(modifier = Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -66,6 +67,7 @@ fun MediaListRow(
                 )
             }
         }
+        trailing?.invoke()
     }
 }
 

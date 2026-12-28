@@ -45,4 +45,5 @@ include(
     ":feature:settings",
     ":feature:watchparty",
     ":feature:profiles",
+    ":feature:widgets",
 )

@@ -20,6 +20,9 @@ interface InstalledPluginDao {
     @Upsert
     suspend fun upsert(entity: InstalledPluginEntity)
 
+    @Query("UPDATE installed_plugin SET nsfw = 1 WHERE providerId IN (:providerIds)")
+    suspend fun markAdult(providerIds: List<String>)
+
     @Query("DELETE FROM installed_plugin WHERE providerId = :providerId")
     suspend fun delete(providerId: String)
 }

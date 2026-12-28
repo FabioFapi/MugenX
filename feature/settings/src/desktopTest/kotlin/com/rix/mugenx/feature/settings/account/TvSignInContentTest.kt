@@ -20,7 +20,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import com.rix.mugenx.core.sync.SupabaseException
+import com.rix.mugenx.core.sync.SyncException
 import com.rix.mugenx.core.sync.tv.TvSignInCode
 import com.rix.mugenx.core.sync.tv.TvSignInReply
 import com.rix.mugenx.core.sync.tv.TvSignInState
@@ -46,7 +46,7 @@ class TvSignInContentTest {
                     Surface {
                         Box(Modifier.size(960.dp, 540.dp)) {
                             TvSignInContent(
-                                state = TvSignInState.Waiting(code, TvSignInReply(false, SupabaseException.Kind.INVALID_CREDENTIALS)),
+                                state = TvSignInState.Waiting(code, TvSignInReply(false, SyncException.Kind.INVALID_CREDENTIALS)),
                                 denied = false,
                                 onAskPermission = {},
                                 onManual = { manual++ },

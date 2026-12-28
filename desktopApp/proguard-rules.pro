@@ -48,6 +48,8 @@
 
 -keep class org.freedesktop.dbus.** { *; }
 -keep class com.rix.mugenx.core.data.linux.** { *; }
+-keep class com.rix.mugenx.core.ui.platform.linux.** { *; }
+-keep class com.jetbrains.** { *; }
 -keep interface * extends org.freedesktop.dbus.interfaces.DBusInterface { *; }
 -keep class * implements org.freedesktop.dbus.interfaces.DBusInterface { *; }
 -keep class * extends org.freedesktop.dbus.messages.DBusSignal { *; }
@@ -59,6 +61,7 @@
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
 -keep interface com.rix.mugenx.core.player.LibMpv { *; }
+-keep interface com.rix.mugenx.core.player.ShellFolders { *; }
 -keep interface com.rix.mugenx.core.player.LibMpv$* { *; }
 
 -dontwarn **

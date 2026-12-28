@@ -1,6 +1,6 @@
 package com.rix.mugenx.feature.player
 
-import com.rix.mugenx.core.data.linux.LinuxSessionBus
+import com.rix.mugenx.core.common.linux.LinuxSessionBus
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test

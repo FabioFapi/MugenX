@@ -3,6 +3,8 @@
     <style name="Theme.MugenX.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
-        <item name="postSplashScreenTheme">@android:style/Theme.Material.Light.NoActionBar</item>
+        <item name="postSplashScreenTheme">@style/Theme.MugenX</item>
     </style>
+
+    <style name="Theme.MugenX" parent="Theme.AppCompat.Light.NoActionBar" />
 </resources>

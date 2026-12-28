@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rix.mugenx.core.model.MediaItem
+import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.model.PersonCredit
 import com.rix.mugenx.core.model.PersonRole
@@ -127,12 +129,16 @@ fun CreditCard(credit: PersonCredit, onClick: () -> Unit, modifier: Modifier = M
         width = width,
         onClick = onClick,
         typeLabel = stringResource(credit.type.labelRes()),
-        score = credit.score,
+        score = credit.displayScore(),
         year = credit.year,
         focusKey = "credit/${credit.key}",
         modifier = modifier,
     )
 }
+
+@Composable
+private fun PersonCredit.displayScore(): Double? =
+    if (type == MediaType.ANIME) MediaItem("credit/$key", "", type, title, posterUrl, null, year).displayScore(score) else score
 
 fun PersonRole.labelRes(): StringResource = when (this) {
     PersonRole.DIRECTING -> Res.string.person_role_directing

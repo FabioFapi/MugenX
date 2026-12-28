@@ -6,12 +6,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.data.dataModule
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListConfig
+import com.rix.mugenx.core.data.simkl.SimklConfig
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.update.UpdateConfig
 import com.rix.mugenx.core.network.networkModule
 import com.rix.mugenx.core.player.playerModule
 import com.rix.mugenx.core.watchparty.WatchPartyConfig
 import com.rix.mugenx.core.watchparty.watchPartyModule
+import com.rix.mugenx.core.sync.GoogleDriveConfig
 import com.rix.mugenx.core.sync.SyncConfig
 import com.rix.mugenx.core.sync.syncModule
 import com.rix.mugenx.feature.calendar.calendarFeatureModule
@@ -61,8 +63,10 @@ class KoinGraphTest {
                 UpdateConfig::class,
                 WatchPartyConfig::class,
                 SyncConfig::class,
+                GoogleDriveConfig::class,
                 TmdbConfig::class,
                 MyAnimeListConfig::class,
+                SimklConfig::class,
                 okio.Path::class,
                 io.ktor.client.engine.HttpClientEngine::class,
                 Function0::class,

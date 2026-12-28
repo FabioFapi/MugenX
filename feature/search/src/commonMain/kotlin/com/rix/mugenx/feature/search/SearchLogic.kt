@@ -2,6 +2,7 @@ package com.rix.mugenx.feature.search
 
 import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.data.ProviderSearchResult
+import com.rix.mugenx.core.data.SearchableProvider
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.model.PagedResult
@@ -116,6 +117,17 @@ private fun SearchUiState.withoutPeople(): SearchUiState =
         peopleAwaited = false,
         peopleFirst = false,
     )
+
+fun SearchUiState.withSources(sources: List<SearchableProvider>): SearchUiState {
+    val gone = searchableProviders.mapTo(HashSet()) { it.id } - sources.mapTo(HashSet()) { it.id }
+    if (gone.isEmpty()) return copy(searchableProviders = sources)
+    return copy(
+        searchableProviders = sources,
+        providers = providers.filterNot { it.providerId in gone },
+        suggestions = suggestions?.copy(items = suggestions.items.filterNot { it.sourceProviderId in gone }),
+        seeAllProviderId = seeAllProviderId?.takeIf { it !in gone },
+    )
+}
 
 fun SearchUiState.owns(serial: Long): Boolean = run?.serial == serial
 

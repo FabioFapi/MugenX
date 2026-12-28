@@ -12,12 +12,14 @@ import kotlinx.coroutines.flow.map
 /**
  * Registry of all ContentProviders: the ones downloaded by the user and loaded by
  * PluginLoader, with per-provider enabled state persisted in Room. A provider missing from the
- * state table is considered enabled.
+ * state table is considered enabled. The sources hidden as 18+ content are left out of the enabled
+ * ones, but keep their state and can still be reached by id.
  */
 
 class ProviderRegistry(
     private val providerStateDao: ProviderStateDao,
     private val pluginLoader: PluginLoader,
+    private val adultContent: AdultContentRepository,
 ) {
     fun all(): List<ContentProvider> = pluginLoader.loadedProviders.value
 
@@ -28,9 +30,9 @@ class ProviderRegistry(
     val installedLoaded: StateFlow<Boolean> get() = pluginLoader.installedLoaded
 
     fun enabledProvidersFlow(): Flow<List<ContentProvider>> =
-        combine(providerStateDao.observeAll(), pluginLoader.loadedProviders) { states, loaded ->
+        combine(providerStateDao.observeAll(), pluginLoader.loadedProviders, adultContent.hiddenSources) { states, loaded, hidden ->
             val disabledIds = states.filterNot { it.enabled }.map { it.providerId }.toSet()
-            loaded.filterNot { it.metadata.id in disabledIds }
+            loaded.filterNot { it.metadata.id in disabledIds || it.metadata.id in hidden }
         }
 
     suspend fun setEnabled(providerId: String, enabled: Boolean) {

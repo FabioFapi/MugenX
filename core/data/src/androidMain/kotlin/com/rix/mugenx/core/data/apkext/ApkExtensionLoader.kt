@@ -46,6 +46,7 @@ internal class ApkExtensionLoader(
             libVersion = libVersion,
             signature = signature,
             sources = instantiateSources(classNames, classLoader),
+            nsfw = metadata.getInt(METADATA_NSFW) == 1,
         )
     }
 

@@ -58,6 +58,10 @@ data class SearchableProvider(val id: String, val name: String, val filters: Lis
 class ProviderAggregator(
     private val registry: ProviderRegistry,
 ) {
+    suspend fun awaitInstalled() {
+        registry.installedLoaded.first { it }
+    }
+
     fun searchableProviders(): Flow<List<SearchableProvider>> = registry.enabledProvidersFlow().map { providers ->
         providers
             .filter { ProviderCapability.METADATA_SEARCH in it.metadata.capabilities }

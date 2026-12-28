@@ -6,6 +6,7 @@ import com.rix.mugenx.core.data.anilist.AniListStaffCredit
 import com.rix.mugenx.core.data.anilist.AniListStaffProfile
 import com.rix.mugenx.core.data.metadata.LruCache
 import com.rix.mugenx.core.data.people.PeopleMatching.NameMatch
+import com.rix.mugenx.core.data.reviews.MIN_TMDB_VOTES
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.data.tmdb.TmdbImages
 import com.rix.mugenx.core.data.tmdb.TmdbPersonCreditDto
@@ -181,7 +182,7 @@ class PeopleRepository(
         isMovie = mediaType == "movie",
         isAnimation = isAnimation,
         posterUrl = TmdbImages.poster(posterPath),
-        score = voteAverage?.takeIf { it > 0 },
+        score = voteAverage?.takeIf { it > 0 && voteCount >= MIN_TMDB_VOTES },
         roles = roles,
         tmdbId = id,
     )

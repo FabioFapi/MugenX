@@ -2,6 +2,7 @@ package com.rix.mugenx.core.data
 
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
 import com.rix.mugenx.core.model.MediaDetails
@@ -27,6 +28,9 @@ import kotlinx.datetime.TimeZone
  *   times) or TMDB (every series, air days), as ratings and reviews are
  *   ([ExternalScheduleRepository]);
  * - the new-episode check of saved titles adds the episodes it found, on the day it found them.
+ * An anime source that can be searched also gets every anime of the week that it has, whether the user follows it or not:
+ * AniList says what airs and the source is searched for it. Those have an exact time, so they take the
+ * place of what was found otherwise for the same title.
  * Tapping a release opens the title on the source. Catalog and details are cached for the session;
  * the details that could not be loaded are asked again only with retryFailed.
  *
@@ -58,11 +62,27 @@ class DerivedCalendar(
         val first = withUpdates(followed, updates, window)
         if (first.isNotEmpty()) emit(first)
 
-        val known = series.mapTo(mutableSetOf()) { it.id }
-        val others = catalog(providerId).take(MAX_CATALOG_TITLES)
+        val catalog = catalog(providerId)
+        var airing = emptyList<ScheduledRelease>()
+        val searchable = aggregator.searchableProviders().first().any { it.id == providerId }
+        if (searchable && catalog.count { it.type == MediaType.ANIME } * 2 > catalog.size) {
+            externalSchedule.airingInSource(providerId, series + catalog, fromEpochMillis, toEpochMillis) { aggregator.searchProvider(providerId, it).items }
+                .collect { found ->
+                    airing = found
+                    emit(withUpdates(airing.andOthersOf(followed), updates, window))
+                }
+        }
+
+        val known = (series + airing.map { it.item }).mapTo(mutableSetOf()) { it.id }
+        val others = catalog.take(MAX_CATALOG_TITLES)
             .filter { it.type != MediaType.MOVIE && known.add(it.id) }
             .take(MAX_TITLES - series.size)
-        emit(withUpdates(followed + releases(others, CATALOG_PARALLEL, window, zone, language), updates, window))
+        emit(withUpdates(airing.andOthersOf(followed + releases(others, CATALOG_PARALLEL, window, zone, language)), updates, window))
+    }
+
+    private fun List<ScheduledRelease>.andOthersOf(more: List<ScheduledRelease>): List<ScheduledRelease> {
+        val ids = mapTo(mutableSetOf()) { it.item.id }
+        return this + more.filter { it.item.id !in ids }
     }
 
     suspend fun followed(
@@ -73,6 +93,11 @@ class DerivedCalendar(
         language: String,
     ): List<ScheduledRelease> =
         releases(titles.filter { it.type != MediaType.MOVIE }.distinctBy { it.id }, CATALOG_PARALLEL, fromEpochMillis until toEpochMillis, zone, language)
+
+    fun unanswered(titles: List<MediaItem>): List<MediaItem> = titles.filter { title ->
+        val key = "${title.sourceProviderId}/${title.id}"
+        detailsCache.containsKey(key) && detailsCache[key] == null
+    }
 
     private suspend fun catalog(providerId: String): List<MediaItem> = catalogCache[providerId] ?: run {
         val found = withTimeoutOrNull(CATALOG_TIMEOUT_MS) { runCatching { aggregator.homeCatalogOf(providerId) }.getOrNull() }.orEmpty()

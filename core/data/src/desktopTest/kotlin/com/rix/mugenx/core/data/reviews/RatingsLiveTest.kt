@@ -8,6 +8,7 @@ import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
+import com.rix.mugenx.core.network.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.delay
@@ -33,7 +34,7 @@ class RatingsLiveTest {
         if (key.isBlank()) return@runBlocking
         val json = Json { ignoreUnknownKeys = true }
         val client = HttpClient(OkHttp) { expectSuccess = false }
-        val repo = RatingsRepository(MemoryStore(), TmdbApi(client, json, TmdbConfig(key)), AniListApi(client, json))
+        val repo = RatingsRepository(MemoryStore(), TmdbApi(client, json, TmdbConfig(key)), AniListApi(client, json), MyAnimeListApi(client, json, MyAnimeListConfig()), SettingsRepository(MemoryStore()))
 
         val found = listOf(
             item("Sousou no Frieren", MediaType.ANIME, 2023, 8.0),
@@ -64,7 +65,7 @@ class RatingsLiveTest {
         val client = HttpClient(OkHttp) { expectSuccess = false }
         val tmdb = TmdbApi(client, json, TmdbConfig(key))
         val aniList = AniListApi(client, json)
-        val ratings = RatingsRepository(MemoryStore(), tmdb, aniList)
+        val ratings = RatingsRepository(MemoryStore(), tmdb, aniList, MyAnimeListApi(client, json, MyAnimeListConfig()), SettingsRepository(MemoryStore()))
         val reviews = TitleReviewsRepository(tmdb, aniList, MyAnimeListApi(client, json, MyAnimeListConfig()), JikanApi(client, json), ratings)
 
         val homeTitles = listOf(

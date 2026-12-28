@@ -89,6 +89,7 @@ data class PagedResult<T>(
     val hasMore: Boolean,
 )
 
+@Serializable
 data class ScheduledRelease(
     val item: MediaItem,
     val airingAtEpochMillis: Long,

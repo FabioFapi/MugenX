@@ -38,6 +38,11 @@ import kotlin.time.Duration.Companion.seconds
  * genres, cast, seasons and episodes: see TitleMetadataRepository), of the ratings and reviews
  * of films and series, and of the calendar of sources that publish none. It never adds titles:
  * which titles exist is decided by the user's providers.
+ *
+ * Answers are saved for a day, and stand in for longer when TMDB cannot be reached. Only the fields
+ * declared here are saved: the rest (the crew of every episode above all) is most of an answer. So
+ * a field added here is missing from the answers saved before, until they are asked again, and two
+ * calls that read different fields of the same address need a name each to be saved under.
  */
 
 data class TmdbConfig(val apiKey: String = "")
@@ -105,7 +110,7 @@ class TmdbApi(
         get<TmdbEpisodeGroupDetailsDto>("tv/episode_group/$groupId", "language" to language).groups
 
     suspend fun tvAiring(id: Int, language: String): TmdbTvAiringDto =
-        get("tv/$id", "language" to language)
+        load("tv/$id", arrayOf("language" to language), serializer(), savedAs = "airing/")
 
     suspend fun season(id: Int, seasonNumber: Int, language: String): TmdbSeasonDto =
         get("tv/$id/season/$seasonNumber", "language" to language)
@@ -116,9 +121,9 @@ class TmdbApi(
     private suspend inline fun <reified T> get(path: String, vararg params: Pair<String, String>): T =
         load(path, params, serializer<T>())
 
-    private suspend fun <T> load(path: String, params: Array<out Pair<String, String>>, serializer: KSerializer<T>): T =
+    private suspend fun <T> load(path: String, params: Array<out Pair<String, String>>, serializer: KSerializer<T>, savedAs: String = ""): T =
         withContext(ioDispatcher) {
-            val key = path + params.joinToString("&", prefix = "?") { (name, value) -> "$name=$value" }
+            val key = savedAs + path + params.joinToString("&", prefix = "?") { (name, value) -> "$name=$value" }
             val old = savedAnswer(key, serializer)
             if (old != null && now() - old.savedAt in 0 until FRESH_MS) return@withContext old.valueOrThrow()
             val fetch = fetch(key, path, params, serializer)
@@ -140,14 +145,14 @@ class TmdbApi(
             new ?: old.valueOrThrow()
         }
 
-    private suspend fun fetch(key: String, path: String, params: Array<out Pair<String, String>>, serializer: KSerializer<*>): Fetch =
+    private suspend fun <T> fetch(key: String, path: String, params: Array<out Pair<String, String>>, serializer: KSerializer<T>): Fetch =
         lock.withLock {
             inFlight.getOrPut(key) {
                 val troubled = CompletableDeferred<Unit>()
                 val text = scope.async {
                     try {
-                        val text = requestWithRetries(path, params) { troubled.complete(Unit) }
-                        json.decodeFromString(serializer, text)
+                        val answer = requestWithRetries(path, params) { troubled.complete(Unit) }
+                        val text = json.encodeToString(serializer, json.decodeFromString(serializer, answer))
                         save(key, text)
                         text
                     } catch (e: TmdbNotFoundException) {

@@ -1,6 +1,6 @@
 package com.rix.mugenx.core.sync.tv
 
-import com.rix.mugenx.core.sync.SupabaseException
+import com.rix.mugenx.core.sync.SyncException
 import kotlinx.serialization.Serializable
 import okio.ByteString
 import okio.ByteString.Companion.decodeBase64
@@ -50,4 +50,4 @@ data class TvSignInCode(val hosts: List<String>, val port: Int, val key: ByteStr
 class TvSignInRequest(val url: String, val anonKey: String, val email: String, val password: String)
 
 @Serializable
-data class TvSignInReply(val ok: Boolean, val error: SupabaseException.Kind? = null, val message: String? = null)
+data class TvSignInReply(val ok: Boolean, val error: SyncException.Kind? = null, val message: String? = null)

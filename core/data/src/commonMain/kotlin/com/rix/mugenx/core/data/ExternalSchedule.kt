@@ -4,17 +4,24 @@ import com.rix.mugenx.core.common.AppLog
 import com.rix.mugenx.core.common.toEpochMillis
 import com.rix.mugenx.core.common.toLocalDate
 import com.rix.mugenx.core.data.anilist.AniListApi
+import com.rix.mugenx.core.data.anilist.AniListScheduled
 import com.rix.mugenx.core.data.tmdb.TmdbEpisodeDto
 import com.rix.mugenx.core.data.tmdb.TmdbKind
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.data.tmdb.TmdbTitleMatcher
 import com.rix.mugenx.core.model.MediaDetails
+import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.model.ScheduledRelease
+import com.rix.mugenx.core.model.SearchQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +39,8 @@ import kotlinx.datetime.plus
  * sites as ratings and reviews:
  * - AniList, for anime whose extension gives an AniList or MyAnimeList id: the exact airing time
  *   of each episode (all the titles in a couple of requests);
+ * - AniList again, for the other anime: the ones that air in the period, matched by name
+ *   ([AiringAnimeRepository]), which also gives the anime of a source that the user does not follow;
  * - TMDB (with a key), for every other series: the title is tied to TMDB as reviews do
  *   ([TmdbTitleMatcher]), then the air dates of the episodes around the week are read. TMDB
  *   gives a day without a time, so those releases have hasTime = false (noon of that day).
@@ -41,6 +50,7 @@ import kotlinx.datetime.plus
 class ExternalScheduleRepository(
     private val tmdb: TmdbApi,
     private val aniList: AniListApi,
+    private val airingAnime: AiringAnimeRepository = AiringAnimeRepository(aniList),
 ) {
     private val matcher = TmdbTitleMatcher(tmdb)
     private val mutex = Mutex()
@@ -59,7 +69,9 @@ class ExternalScheduleRepository(
         val fromAniList = runCatching { aniListReleases(anime, fromEpochMillis, toEpochMillis) }
             .onFailure { if (it is CancellationException) throw it }
             .onFailure { AppLog.w(TAG, "AniList airing times not available", it) }
-        val viaTmdb = if (fromAniList.isSuccess) others else shows
+        val byName = byName(others.filter { it.item.type == MediaType.ANIME }, fromEpochMillis, toEpochMillis)
+        val named = byName.mapTo(mutableSetOf()) { it.item.id to it.item.sourceProviderId }
+        val viaTmdb = (if (fromAniList.isSuccess) others else shows).filter { (it.item.id to it.item.sourceProviderId) !in named }
         val fromTmdb = if (tmdb.enabled) {
             viaTmdb.map { details ->
                 async {
@@ -73,8 +85,38 @@ class ExternalScheduleRepository(
         } else {
             emptyList()
         }
-        fromAniList.getOrDefault(emptyList()) + fromTmdb
+        fromAniList.getOrDefault(emptyList()) + byName + fromTmdb
     }
+
+    fun airingInSource(
+        providerId: String,
+        known: List<MediaItem>,
+        fromEpochMillis: Long,
+        toEpochMillis: Long,
+        search: suspend (SearchQuery) -> List<MediaItem>,
+    ): Flow<List<ScheduledRelease>> = flow {
+        val anime = airing(fromEpochMillis, toEpochMillis)
+        emitAll(airingAnime.inSource(providerId, anime, known, search).map { found -> found.map { (airing, item) -> airing.release(item) } })
+    }
+
+    private suspend fun airing(from: Long, to: Long): List<AniListScheduled> =
+        try {
+            airingAnime.airing(from, to).filter { it.airingAtSeconds * 1000 in from until to }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "AniList schedule not available", e)
+            emptyList()
+        }
+
+    private suspend fun byName(anime: List<MediaDetails>, from: Long, to: Long): List<ScheduledRelease> {
+        if (anime.isEmpty()) return emptyList()
+        val airing = airing(from, to)
+        return anime.flatMap { details -> airing.filter { AiringAnimeMatching.same(it, details.item) }.map { it.release(details.item) } }
+    }
+
+    private fun AniListScheduled.release(item: MediaItem) =
+        ScheduledRelease(item = item, airingAtEpochMillis = airingAtSeconds * 1000, hasTime = true, episodeNumber = episode)
 
     private suspend fun aniListReleases(anime: List<MediaDetails>, from: Long, to: Long): List<ScheduledRelease> {
         if (anime.isEmpty()) return emptyList()
@@ -109,10 +151,13 @@ class ExternalScheduleRepository(
                 airingAtEpochMillis = at,
                 hasTime = false,
                 episodeNumber = episode.episodeNumber,
-                note = listOfNotNull("S${episode.seasonNumber}", episode.name?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                note = listOfNotNull("S${episode.seasonNumber}", episode.name?.takeUnless { it.isBlank() || it.isOnlyTheNumber(episode.episodeNumber) }).joinToString(" · "),
             )
         }
     }
+
+    private fun String.isOnlyTheNumber(number: Int): Boolean =
+        trim().split(' ').let { words -> words.size == 2 && words[1] == number.toString() && words[0].all { it.isLetter() } }
 
     private suspend fun tmdbId(details: MediaDetails, language: String): Int? {
         val key = key(details)

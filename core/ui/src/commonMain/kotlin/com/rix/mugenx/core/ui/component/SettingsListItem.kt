@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.modifier.FocusRowShape
 import com.rix.mugenx.core.ui.modifier.focusHighlightRow
@@ -320,6 +322,7 @@ fun <T> SettingsSegmentedItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
+    longLabels: Boolean = false,
 ) {
     SettingsCard(modifier = modifier) {
         SettingTitle(title, subtitle, enabled)
@@ -330,8 +333,14 @@ fun <T> SettingsSegmentedItem(
                     onClick = { onSelect(option) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     enabled = enabled,
+                    icon = { if (!longLabels) SegmentedButtonDefaults.Icon(active = option == selected) },
                 ) {
-                    Text(optionLabel(option), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = optionLabel(option),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = if (longLabels) TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp) else null,
+                    )
                 }
             }
         }

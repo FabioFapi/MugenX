@@ -38,6 +38,7 @@ data class EpisodeQueue(
                 tracking = Tracking.from(
                     details?.externalIds,
                     episodes.associate { it.item.id to it.episodeNumber }.ifEmpty { mapOf(item.id to 1) },
+                    episodes.associate { it.item.id to it.seasonNumber },
                 ),
                 titles = episodes.map { episode ->
                     val number = getString(Res.string.details_episode, episode.episodeNumber)

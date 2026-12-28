@@ -4,7 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.rix.mugenx.core.data.anilist.ANILIST_STORE_NAME
+import com.rix.mugenx.core.data.kitsu.KITSU_STORE_NAME
 import com.rix.mugenx.core.data.myanimelist.MYANIMELIST_STORE_NAME
+import com.rix.mugenx.core.data.simkl.SIMKL_STORE_NAME
 import com.rix.mugenx.core.database.ActiveProfileSource
 import com.rix.mugenx.core.database.MAIN_PROFILE_ID
 import com.rix.mugenx.core.network.PreferenceStoreFactory
@@ -16,7 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * DataStores with a file per profile, such as the AniList and MyAnimeList logins. The one [create]
+ * DataStores with a file per profile, such as the AniList, MyAnimeList, Kitsu and Simkl logins. The one [create]
  * gives follows the active profile; the main profile's file is the one from before there were profiles.
  */
 class ProfileDataStores(
@@ -47,6 +49,6 @@ class ProfileDataStores(
     }
 
     private companion object {
-        val PERSONAL_STORES = listOf(ANILIST_STORE_NAME, MYANIMELIST_STORE_NAME)
+        val PERSONAL_STORES = listOf(ANILIST_STORE_NAME, MYANIMELIST_STORE_NAME, KITSU_STORE_NAME, SIMKL_STORE_NAME)
     }
 }

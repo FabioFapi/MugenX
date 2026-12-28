@@ -44,7 +44,8 @@ import okio.use
  * jars run through a DexClassLoader, on desktop plain JVM jars run through a URLClassLoader.
  *
  * An installed plugin is a group: native plugins hold one provider (with the plugin's id), APK
- * extensions one per source, with ids "<plugin id>:<source id>".
+ * extensions one per source, with ids "<plugin id>:<source id>". It is marked as adult when its
+ * repository or the APK itself says so; [markAdult] does it for plugins installed before the mark.
  */
 
 sealed interface InstallPluginResult {
@@ -84,6 +85,14 @@ abstract class PluginLoader(
     }
 
     fun observeInstalledProviderIds() = dao.observeAll()
+
+    suspend fun markAdult(catalog: List<CatalogEntry>) {
+        val adult = catalog.filter { it.entry.nsfw }.mapTo(mutableSetOf()) { it.repositoryUrl to it.entry.id }
+        val found = dao.observeAll().first().filter { !it.nsfw && (it.repositoryUrl to it.providerId) in adult }
+        if (found.isNotEmpty()) dao.markAdult(found.map { it.providerId })
+    }
+
+    private fun List<ContentProvider>.declareAdult() = any { it is DeclaresAdultContent && it.adultContent }
 
     suspend fun install(repositoryUrl: String, entry: ExtensionEntry): InstallPluginResult = withContext(ioDispatcher) {
         if (entry.isAndroidOnly) return@withContext InstallPluginResult.Error(UiText.Res(Res.string.plugin_error_desktop_unavailable))
@@ -132,6 +141,7 @@ abstract class PluginLoader(
                 enabled = true,
                 installedAtEpochMillis = currentTimeMillis(),
                 version = entry.version,
+                nsfw = entry.nsfw || providers.declareAdult(),
             ),
         )
         register(pluginId, providers)
@@ -156,7 +166,10 @@ abstract class PluginLoader(
             dao.observeAll().first().forEach { saved ->
                 val installed = relocated(saved)
                 runCatching { loadProviders(installed.localFilePath.toPath(), installed.entryClassName, installed.providerId) }
-                    .onSuccess { register(installed.providerId, it) }
+                    .onSuccess {
+                        if (!installed.nsfw && it.declareAdult()) dao.markAdult(listOf(installed.providerId))
+                        register(installed.providerId, it)
+                    }
                     .onFailure {
                         AppLog.w(TAG, "plugin ${installed.providerId} non caricato", it)
                         _loadErrors.value = _loadErrors.value + (installed.providerId to (it.message ?: it::class.simpleName.orEmpty()))

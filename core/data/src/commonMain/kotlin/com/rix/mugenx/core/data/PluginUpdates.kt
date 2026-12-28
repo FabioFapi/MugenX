@@ -83,8 +83,10 @@ class PluginUpdater(
                     repo.url to manifest?.providers?.map { CatalogEntry(repo.url, repo.name, it) }
                 }
             }.awaitAll()
+            val entries = results.flatMap { it.second.orEmpty() }
+            pluginLoader.markAdult(entries)
             CatalogSnapshot(
-                entries = results.flatMap { it.second.orEmpty() },
+                entries = entries,
                 failedRepositoryUrls = results.filter { it.second == null }.map { it.first }.toSet(),
             )
         }

@@ -7,6 +7,7 @@ import com.rix.mugenx.core.data.tmdb.TmdbKind
 import com.rix.mugenx.core.database.TmdbMatchDao
 import com.rix.mugenx.core.database.TmdbMatchEntity
 import com.rix.mugenx.core.model.Episode
+import com.rix.mugenx.core.model.ExternalIds
 import com.rix.mugenx.core.model.MediaDetails
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
@@ -73,7 +74,12 @@ class TitleMetadataRepositoryTest {
                             """{"results":[{"id":88046,"name":"Fire Force","first_air_date":"2019-07-06","genre_ids":[16],"vote_count":3000,"poster_path":"/ff.jpg"}]}"""
                         else -> """{"results":[]}"""
                     }
-                    "/3/search/movie" -> """{"results":[]}"""
+                    "/3/search/movie" -> when (request.url.queryParameter("query")?.lowercase()) {
+                        "example heroes" ->
+                            """{"results":[{"id":500,"title":"Example Heroes","original_language":"en","release_date":"2026-12-16","genre_ids":[28],"vote_count":900}]}"""
+                        else -> """{"results":[]}"""
+                    }
+                    "/3/movie/500" -> """{"id":500,"title":"Example Heroes","original_language":"en","release_date":"2026-12-16","genres":[{"id":28,"name":"Azione"}]}"""
                     "/3/tv/95479" -> """{"id":95479,"name":"Jujutsu Kaisen","first_air_date":"2020-10-03","genres":[{"id":16,"name":"Animazione"}],
                         "overview":"Yuji Itadori…","poster_path":"/series.jpg","backdrop_path":"/back.jpg","status":"Returning Series",
                         "episode_run_time":[24],
@@ -84,7 +90,7 @@ class TitleMetadataRepositoryTest {
                         "videos":{"results":[{"key":"abc","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"it"}]},
                         "content_ratings":{"results":[{"iso_3166_1":"IT","rating":"VM14"}]}}"""
                     "/3/tv/95479/season/2" -> """{"season_number":2,"episodes":[
-                        {"episode_number":1,"name":"Il tesoro nascosto","overview":"Gojo e Geto.","still_path":"/e1.jpg","runtime":24},
+                        {"episode_number":1,"name":"Il tesoro nascosto","overview":"Gojo e Geto.","still_path":"/e1.jpg","runtime":24,"vote_average":8.8},
                         {"episode_number":2,"name":"Episodio 2","overview":"","still_path":"/e2.jpg"}]}"""
                     "/3/tv/88046" -> """{"id":88046,"name":"Fire Force","first_air_date":"2019-07-06","genres":[{"id":16,"name":"Animazione"}],
                         "overview":"Shinra e la Squadra 8.","poster_path":"/ff.jpg","status":"Returning Series",
@@ -135,6 +141,30 @@ class TitleMetadataRepositoryTest {
         item = item, synopsis = "Trama del sito", genres = listOf("Azione"), cast = emptyList(),
         seasons = listOf(Season(1, listOf(episode(1, "Episodio 1"), episode(2, "Titolo del sito"), episode(3, null)))),
     )
+
+    private val film = MediaItem("77", "examplesource", MediaType.ANIME, "Example Heroes", null, null, null)
+    private val filmDetails = MediaDetails(film, null, listOf("Action"), emptyList(), listOf(Season(1, listOf(episode(1, "Movie")))))
+
+    @Test
+    fun aFilmFromASourceThatCallsEverythingAnimeBecomesAFilmOnItsPage() = runBlocking<Unit> {
+        assertNull(repo.match(film)?.tmdbId)
+        val enriched = repo.enrich(filmDetails)
+        assertEquals(MediaType.MOVIE, enriched.details.item.type)
+        assertEquals("movie/500", enriched.details.externalIds.tmdb)
+    }
+
+    @Test
+    fun anAnimeKnownToAniListIsNeverMistakenForAFilm() = runBlocking<Unit> {
+        val enriched = repo.enrich(filmDetails.copy(externalIds = ExternalIds(aniList = 1)))
+        assertEquals(MediaType.ANIME, enriched.details.item.type)
+        assertIs<TmdbMatchInfo.Unmatched>(enriched.match)
+        assertEquals(MediaType.ANIME, repo.enrich(details).details.item.type)
+    }
+
+    @Test
+    fun episodesOfAnAnimeHaveTheirTmdbScore() = runBlocking<Unit> {
+        assertEquals(mapOf("jjk2-1" to 8.8), repo.enrich(details).extras?.episodeScores)
+    }
 
     @Test
     fun aSeasonOfASplitAnimeGetsThatSeasonFromTmdb() = runBlocking<Unit> {
@@ -321,6 +351,31 @@ class TitleMetadataRepositoryTest {
         val searches = requests.count { it.startsWith("/3/search/") }
         repo.enrich(details)
         assertEquals(searches, requests.count { it.startsWith("/3/search/") })
+    }
+
+    @Test
+    fun aMatchDeletedByTmdbIsSearchedAgain() = runBlocking<Unit> {
+        repo.enrich(details)
+        val good = dao.get(item.sourceProviderId, item.id)!!
+        dao.upsert(good.copy(tmdbId = 999))
+        assertEquals("Il passato di Gojo.", repo.enrich(details).details.synopsis)
+        assertEquals(good.tmdbId, dao.get(item.sourceProviderId, item.id)?.tmdbId)
+        dao.upsert(good.copy(tmdbId = 999, manual = true))
+        repo.enrich(details)
+        assertEquals(999, dao.get(item.sourceProviderId, item.id)?.tmdbId)
+    }
+
+    @Test
+    fun theImagesOfAnOldMatchAreCheckedAgainAndItsNameStays() = runBlocking<Unit> {
+        repo.enrich(details)
+        val good = dao.get(item.sourceProviderId, item.id)!!
+        val month = 31L * 24 * 60 * 60 * 1000
+        dao.upsert(good.copy(title = "Shown", backdropUrl = null))
+        assertEquals(null, repo.match(item)?.backdropUrl)
+        dao.upsert(good.copy(title = "Shown", backdropUrl = null, checkedAtEpochMillis = good.checkedAtEpochMillis - month))
+        val updated = repo.match(item)!!
+        assertEquals("Shown" to good.backdropUrl, updated.title to updated.backdropUrl)
+        assertEquals(good.posterUrl, updated.posterUrl)
     }
 
     @Test

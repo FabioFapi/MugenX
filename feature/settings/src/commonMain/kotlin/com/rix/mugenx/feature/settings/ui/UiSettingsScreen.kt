@@ -64,10 +64,12 @@ import com.rix.mugenx.core.ui.device.LocalIsTv
 import com.rix.mugenx.core.ui.platform.dynamicColorSupported
 import com.rix.mugenx.feature.settings.SettingsSubScreen
 import org.koin.compose.viewmodel.koinViewModel
+import com.rix.mugenx.core.network.AnimeRatingOption
 
 /**
  * Appearance settings: theme mode (system, light, dark), pure black, dynamic color (Android 12+
- * phones only), seed color picker, the way to the page that arranges Home, grid layout, poster size (with a preview) and the behavior of
+ * phones only), seed color picker, the way to the page that arranges Home, grid layout, poster size (with a preview), which
+ * platform rates anime and whether title pages show the others too, and the behavior of
  * the app when leaving it (exit confirmation, close to tray on desktop). The header action puts
  * them back to their defaults.
  */
@@ -174,6 +176,11 @@ fun UiSettingsScreen(
             SettingsCard { AvatarShapesPreview() }
         }
 
+        RatingSettings(
+            animeRating = preferences.animeRating,
+            onAnimeRating = viewModel::setAnimeRating,
+        )
+
         SettingsGroup(title = stringResource(Res.string.settings_behavior)) {
             SettingsSwitchItem(
                 title = stringResource(Res.string.settings_confirm_exit),
@@ -181,15 +188,31 @@ fun UiSettingsScreen(
                 checked = preferences.confirmExit,
                 onCheckedChange = viewModel::setConfirmExit,
             )
-            if (LocalIsDesktop.current) {
-                SettingsSwitchItem(
-                    title = stringResource(Res.string.settings_close_to_tray),
-                    subtitle = stringResource(Res.string.settings_close_to_tray_summary),
-                    checked = preferences.closeToTray,
-                    onCheckedChange = viewModel::setCloseToTray,
-                )
-            }
         }
+    }
+}
+
+@Composable
+internal fun RatingSettings(
+    animeRating: AnimeRatingOption,
+    onAnimeRating: (AnimeRatingOption) -> Unit,
+) {
+    SettingsGroup(title = stringResource(Res.string.settings_ratings)) {
+        SettingsSegmentedItem(
+            title = stringResource(Res.string.settings_anime_rating),
+            subtitle = stringResource(Res.string.settings_anime_rating_summary),
+            options = AnimeRatingOption.entries,
+            selected = animeRating,
+            optionLabel = {
+                when (it) {
+                    AnimeRatingOption.ANILIST -> "AniList"
+                    AnimeRatingOption.MYANIMELIST -> "MyAnimeList"
+                    AnimeRatingOption.BOTH -> stringResource(Res.string.settings_anime_rating_both)
+                }
+            },
+            onSelect = onAnimeRating,
+            longLabels = true,
+        )
     }
 }
 

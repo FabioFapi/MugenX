@@ -1,5 +1,6 @@
 package com.rix.mugenx.desktop
 
+import com.rix.mugenx.core.data.share.SharedTitleRequests
 import com.rix.mugenx.core.ui.shortcut.ShortcutDispatcher
 import com.rix.mugenx.core.ui.shortcut.AppShortcut
 import com.rix.mugenx.core.player.WatchedDownloadCleaner
@@ -18,6 +19,7 @@ import androidx.compose.ui.awt.ComposeWindow
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowStateListener
+import javax.swing.JFrame
 import javax.swing.Timer
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +40,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
@@ -64,12 +65,14 @@ import com.rix.mugenx.core.data.TitleUpdateScheduler
 import com.rix.mugenx.core.data.anilist.AniListRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListConfig
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
+import com.rix.mugenx.core.data.simkl.SimklConfig
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.update.UpdateConfig
 import com.rix.mugenx.core.data.update.UpdateManager
 import com.rix.mugenx.core.network.AppLocaleOption
 import com.rix.mugenx.core.network.SettingsRepository
 import com.rix.mugenx.core.player.PlayerController
+import com.rix.mugenx.core.sync.GoogleDriveConfig
 import com.rix.mugenx.core.sync.SyncConfig
 import com.rix.mugenx.core.sync.SyncManager
 import com.rix.mugenx.core.ui.device.LocalFocusVisible
@@ -116,10 +119,12 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
  *  - The window frame is the app's own on Windows (WindowTitleBar) and the system's on macOS and
  *    Linux, where a tiling window manager rightly shows none. Hyprland ignores maximize and
  *    minimize while AWT reports them as done, so they are not asked for there.
+ *  - In a Wayland session the windows are Wayland's own (LinuxToolkit, AppWindow).
  *  - LocalIsDesktop and the window's full screen control (LocalWindowFullscreen) are provided.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    LinuxToolkit.choose()
     val startLink = DesktopLinks.linkIn(args)
     if (startLink != null && DesktopLinks.handToSources(startLink)) return
     val instance = DesktopLinks.instance()
@@ -135,9 +140,14 @@ fun main(args: Array<String>) {
                     isDebugBuild = System.getProperty("jpackage.app-path") == null,
                 ),
                 WatchPartyConfig(DesktopBuildConfig.ROOMS_URL),
-                SyncConfig(DesktopBuildConfig.SUPABASE_URL, DesktopBuildConfig.SUPABASE_KEY),
+                SyncConfig(
+                    DesktopBuildConfig.SUPABASE_URL,
+                    DesktopBuildConfig.SUPABASE_KEY,
+                    GoogleDriveConfig(DesktopBuildConfig.GOOGLE_CLIENT_ID, DesktopBuildConfig.GOOGLE_CLIENT_SECRET),
+                ),
                 TmdbConfig(DesktopBuildConfig.TMDB_API_KEY),
                 MyAnimeListConfig(DesktopBuildConfig.MAL_CLIENT_ID),
+                SimklConfig(DesktopBuildConfig.SIMKL_CLIENT_ID, DesktopBuildConfig.VERSION_NAME),
             ),
         )
     }.koin
@@ -155,24 +165,28 @@ fun main(args: Array<String>) {
     val aniList = koin.get<AniListRepository>()
     val myAnimeList = koin.get<MyAnimeListRepository>()
     val repositoryLinks = koin.get<RepositoryLinkRequests>()
+    val sharedTitles = koin.get<SharedTitleRequests>()
     val linkScope = CoroutineScope(Dispatchers.Default)
     val onLink: (String) -> Unit = { link ->
         when {
             aniList.isRedirect(link) -> linkScope.launch { aniList.handleRedirect(link) }
             myAnimeList.isRedirect(link) -> linkScope.launch { myAnimeList.handleRedirect(link) }
-            else -> repositoryLinks.handle(link)
+            else -> repositoryLinks.handle(link) || sharedTitles.handle(link)
         }
         OpenRequests.tryEmit(Unit)
     }
     val onOpen: () -> Unit = { OpenRequests.tryEmit(Unit) }
     instance.listen { message -> DesktopLinks.linkIn(arrayOf(message))?.let(onLink) ?: onOpen() }
     DesktopLinks.installMacHandlers(onLink, onOpen)
-    CoroutineScope(Dispatchers.IO).launch { DesktopLinks.registerSchemes() }
+    CoroutineScope(Dispatchers.IO).launch {
+        DesktopLinks.registerSchemes()
+        DesktopLinks.registerMenuEntry()
+    }
     startLink?.let(onLink)
 
     application {
         val saved = remember { WindowMemory.load() }
-        val linuxFrame = remember { if (isX11Desktop()) LinuxWindowFrame() else null }
+        val linuxFrame = remember { if (isLinuxDesktop()) LinuxWindowFrame() else null }
         val windowState = rememberWindowState(
             placement = if (saved.maximized && !HyprlandSocket.available) WindowPlacement.Maximized else WindowPlacement.Floating,
             position = saved.position,
@@ -221,10 +235,11 @@ fun main(args: Array<String>) {
             }
         }
         DesktopAppExit.handler = closeApp
-        var mainWindow by remember { mutableStateOf<ComposeWindow?>(null) }
+        var mainWindow by remember { mutableStateOf<JFrame?>(null) }
         PictureInPictureWindow(
             controller = koin.get<PlayerController>(),
             settings = settings,
+            cache = koin.get<AppPaths>().cache.toNioPath(),
             appWindow = mainWindow,
             appWindowShown = { windowVisible && !windowState.isMinimized },
             onOpenApp = {
@@ -253,25 +268,24 @@ fun main(args: Array<String>) {
             return true
         }
 
-        Window(
+        AppWindow(
             onCloseRequest = closeWindow,
             visible = windowVisible,
             state = windowState,
-            title = "MugenX",
+            title = MAIN_TITLE,
             icon = appIcon,
             undecorated = ownFrame,
-            resizable = true,
             onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown) focusVisible = true
-                if (event.type == KeyEventType.Unknown) return@Window shortcutHandled
+                if (event.type == KeyEventType.Unknown) return@AppWindow shortcutHandled
                 if (event.key != Key.Escape) {
                     shortcutHandled = event.type == KeyEventType.KeyDown && AppShortcut.ofWindow(event)?.let(::runShortcut) == true
-                    return@Window shortcutHandled
+                    return@AppWindow shortcutHandled
                 }
                 shortcutHandled = false
                 if (event.type == KeyEventType.KeyDown && navigationEvents.topIsComposeOverlay()) {
                     escapeHandled = false
-                    return@Window false
+                    return@AppWindow false
                 }
                 when (event.type) {
                     KeyEventType.KeyDown -> DesktopBackDispatcher.dispatch().also { escapeHandled = it }
@@ -289,8 +303,8 @@ fun main(args: Array<String>) {
             } else if (ownFrame) {
                 LaunchedEffect(Unit) { window.maximizedBounds = usableScreenBounds() }
                 SideEffect { borderless.window = window }
-            } else {
-                val controller = remember(window) { WindowFullscreenController(window, windowState) }
+            } else if (frame != null) {
+                val controller = remember(frame) { WindowFullscreenController(frame.window, windowState) }
                 DisposableEffect(controller) {
                     controller.attach()
                     macFullscreen = controller
@@ -353,8 +367,8 @@ fun main(args: Array<String>) {
                         MugenXRoot(
                             onExit = ::exitApplication,
                             windowBar = {
-                                if (ownFrame && !fullscreen.isFullscreen) {
-                                    WindowTitleBar(
+                                if (frame != null && ownFrame && !fullscreen.isFullscreen) {
+                                    frame.WindowTitleBar(
                                         maximized = maximized,
                                         onToggleMaximized = {
                                             if (!maximized) window.maximizedBounds = usableScreenBounds()
@@ -368,12 +382,12 @@ fun main(args: Array<String>) {
                             },
                         )
                     }
-                    if (ownFrame && !fullscreen.isFullscreen) {
+                    if (frame != null && ownFrame && !fullscreen.isFullscreen) {
                         val floating = windowState.placement == WindowPlacement.Floating && !maximized
                         if (floating) {
                             Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant))
                         }
-                        WindowResizeEdges(enabled = floating)
+                        frame.WindowResizeEdges(enabled = floating)
                     }
                 }
             }
@@ -383,6 +397,7 @@ fun main(args: Array<String>) {
 
 private val OpenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+internal const val MAIN_TITLE = "MugenX"
 private const val CLOSE_SAVE_TIMEOUT_MS = 2_000L
 private const val IMAGES_PER_HOST = 12
 
@@ -393,7 +408,7 @@ private fun imageClient(client: OkHttpClient): OkHttpClient =
 
 private fun isWindowsOs(): Boolean = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
 
-internal fun isX11Desktop(): Boolean = !isMacOs() && !isWindowsOs()
+internal fun isLinuxDesktop(): Boolean = !isMacOs() && !isWindowsOs()
 
 private fun loadAppIcon(): Painter? = runCatching {
     val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("app_icon.png")!!.use { it.readBytes() }

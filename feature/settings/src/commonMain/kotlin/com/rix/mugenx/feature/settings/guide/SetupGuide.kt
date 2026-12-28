@@ -82,8 +82,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Full-window setup guides of the settings screens that need the user's own server (cloud sync on
- * Supabase, watch-together rooms on a Cloudflare Worker), opened from an info button in the screen
+ * Full-window setup guides of the settings screens that need a service of the user's (cloud sync on
+ * Google Drive, WebDAV or Supabase, watch-together rooms on a Cloudflare Worker), opened from an info button in the screen
  * header ([SetupGuideButton]).
  *
  * Layouts:

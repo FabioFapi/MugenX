@@ -6,11 +6,28 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+/*
+ * The changelog and the privacy policy shown in About are the ones of the repository, packed as
+ * resources of this module at build time.
+ */
+val appDocuments by tasks.registering(Sync::class) {
+    from(rootProject.file("CHANGELOG.md")) { into("files") }
+    from(rootProject.file("docs/privacy")) { into("files/privacy") }
+    into(layout.buildDirectory.dir("appDocuments"))
+}
+
+compose.resources {
+    packageOfResClass = "com.rix.mugenx.feature.settings.resources"
+    generateResClass = always
+    customDirectory("commonMain", layout.dir(appDocuments.map { it.destinationDir }))
+}
+
 kotlin {
     androidLibrary {
         namespace = "com.rix.mugenx.feature.settings"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 26
+        androidResources { enable = true }
     }
     jvm("desktop")
 

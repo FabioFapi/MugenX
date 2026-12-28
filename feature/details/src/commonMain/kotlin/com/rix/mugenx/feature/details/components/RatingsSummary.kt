@@ -1,6 +1,7 @@
 package com.rix.mugenx.feature.details.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,13 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.StarHalf
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +48,7 @@ import com.rix.mugenx.core.data.reviews.TitleRating
 import com.rix.mugenx.core.data.reviews.TitleRatings
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.modifier.ShimmerTextShape
+import com.rix.mugenx.core.ui.modifier.focusHighlightRow
 import com.rix.mugenx.core.ui.modifier.shimmer
 import com.rix.mugenx.core.ui.theme.MugenXTheme
 import com.rix.mugenx.feature.details.ReviewsState
@@ -49,9 +56,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * "Rating" block of the details: one expressive badge with the title's score (for anime, the
- * mean of AniList and MyAnimeList users' scores; otherwise TMDB's), its stars, and one pill per
- * platform with its own score and votes, which opens the title on that platform.
+ * "Rating" block of the details: one expressive badge with the title's score, the same shown in
+ * lists, with the platform it comes from (or the two it is the mean of), its stars and votes; it opens the title on that
+ * platform. For an anime known to both platforms, chips switch between the mean and each of them.
  */
 
 private val ScoreBadgeSize = 72.dp
@@ -65,16 +72,18 @@ internal fun RatingsSummary(
 ) {
     when (state) {
         ReviewsState.Loading -> LoadingContent(modifier)
-        is ReviewsState.Ready -> state.ratings?.takeIf { it.average != null }?.let { ReadyContent(it, onOpenUrl, modifier) }
+        is ReviewsState.Ready -> state.ratings?.let { ratings ->
+            var shown by remember(ratings) { mutableStateOf(ratings) }
+            ReadyContent(shown, onOpenUrl, onSelect = { shown = shown.copy(selected = it) }, modifier = modifier)
+        }
         ReviewsState.Hidden -> Unit
     }
 }
 
 @Composable
-private fun ReadyContent(data: TitleRatings, onOpenUrl: (String) -> Unit, modifier: Modifier) {
-    val average = data.average ?: return
-    val single = data.ratings.singleOrNull()
-    val style = single?.source?.style() ?: averageStyle()
+private fun ReadyContent(data: TitleRatings, onOpenUrl: (String) -> Unit, onSelect: (Int) -> Unit, modifier: Modifier) {
+    val main = data.main
+    val style = main.source.style()
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.details_ratings_title),
@@ -83,14 +92,19 @@ private fun ReadyContent(data: TitleRatings, onOpenUrl: (String) -> Unit, modifi
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .padding(top = 4.dp)
+                .focusHighlightRow()
+                .clickable { onOpenUrl(main.pageUrl) }
+                .padding(8.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(ScoreBadgeSize).clip(style.shape).background(style.container),
             ) {
                 Text(
-                    text = formatDecimal(average, 1),
+                    text = formatDecimal(main.score, 1),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = style.content,
@@ -98,22 +112,14 @@ private fun ReadyContent(data: TitleRatings, onOpenUrl: (String) -> Unit, modifi
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(start = 12.dp)) {
                 Text(
-                    text = when {
-                        single != null -> stringResource(Res.string.details_ratings_single, single.source.label)
-                        data.ratings.size == 2 -> stringResource(
-                            Res.string.details_ratings_average_two,
-                            data.ratings[0].source.label,
-                            data.ratings[1].source.label,
-                        )
-                        else -> stringResource(Res.string.details_ratings_average_of, data.ratings.joinToString(", ") { it.source.label })
-                    },
+                    text = main.usersLabel(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                StarRow(average)
-                val votes = data.ratings.sumOf { it.voteCount }
+                StarRow(main.score)
+                val votes = main.voteCount
                 if (votes > 0) {
                     Text(
                         text = pluralStringResource(Res.plurals.details_reviews_votes, votes, compactCount(votes)),
@@ -124,74 +130,48 @@ private fun ReadyContent(data: TitleRatings, onOpenUrl: (String) -> Unit, modifi
                 }
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp),
-        ) {
-            data.ratings.forEach { rating -> SourcePill(rating, onClick = { onOpenUrl(rating.pageUrl) }) }
-        }
-        if (data.ratings.any { it.source != ReviewSource.TMDB }) {
-            Text(
-                text = stringResource(Res.string.details_ratings_attribution),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
+        RatingOptions(data, onSelect)
+    }
+}
+
+@Composable
+private fun TitleRating.usersLabel(): String = averagedWith?.let {
+    stringResource(Res.string.details_ratings_average, source.label, it.label)
+} ?: stringResource(Res.string.details_ratings_single, source.label)
+
+@Composable
+internal fun RatingOptions(data: TitleRatings, onSelect: (Int) -> Unit) {
+    if (data.ratings.size < 2) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp),
+    ) {
+        data.ratings.forEachIndexed { index, rating ->
+            FilterChip(
+                selected = index == data.selected,
+                onClick = { onSelect(index) },
+                label = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (rating.averagedWith != null) stringResource(Res.string.settings_anime_rating_both) else rating.source.label)
+                        Text(formatDecimal(rating.score, 1), fontWeight = FontWeight.Bold)
+                    }
+                },
             )
         }
     }
 }
 
 @Composable
-internal fun SourcePill(rating: TitleRating, onClick: () -> Unit) {
-    val style = rating.source.style()
+internal fun RatingScoreCard(data: TitleRatings, onOpenUrl: (String) -> Unit, modifier: Modifier = Modifier) {
+    val main = data.main
+    val style = main.source.style()
+    val votes = main.voteCount
     Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = style.container,
-        contentColor = style.content,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-        ) {
-            Text(rating.source.label, style = MaterialTheme.typography.labelLarge)
-            Text(formatDecimal(rating.score, 1), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            if (rating.voteCount > 0) {
-                Text(
-                    text = compactCount(rating.voteCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = style.content.copy(alpha = 0.72f),
-                )
-            }
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
-        }
-    }
-}
-
-@Composable
-internal fun ratingCaption(data: TitleRatings): String {
-    val single = data.ratings.singleOrNull()
-    return when {
-        single != null -> stringResource(Res.string.details_reviews_users_score, single.source.label)
-        data.ratings.size == 2 -> stringResource(
-            Res.string.details_ratings_average_two,
-            data.ratings[0].source.label,
-            data.ratings[1].source.label,
-        )
-        else -> stringResource(Res.string.details_ratings_average_of, data.ratings.joinToString(", ") { it.source.label })
-    }
-}
-
-@Composable
-internal fun RatingScoreCard(data: TitleRatings, modifier: Modifier = Modifier) {
-    val average = data.average ?: return
-    val style = data.ratings.singleOrNull()?.source?.style() ?: averageStyle()
-    val votes = data.ratings.sumOf { it.voteCount }
-    androidx.compose.material3.Surface(
+        onClick = { onOpenUrl(main.pageUrl) },
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
@@ -206,21 +186,21 @@ internal fun RatingScoreCard(data: TitleRatings, modifier: Modifier = Modifier) 
                 modifier = Modifier.size(ScoreCardBadgeSize).clip(style.shape).background(style.container),
             ) {
                 Text(
-                    text = formatDecimal(average, 1),
+                    text = formatDecimal(main.score, 1),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = style.content,
                 )
             }
             Text(
-                text = ratingCaption(data),
+                text = main.usersLabel(),
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            StarRow(average, modifier = Modifier.padding(top = 4.dp))
+            StarRow(main.score, modifier = Modifier.padding(top = 4.dp))
             if (votes > 0) {
                 Text(
                     text = pluralStringResource(Res.plurals.details_reviews_votes, votes, compactCount(votes)),
@@ -254,14 +234,6 @@ internal fun ReviewSource.style(): SourceStyle = when (this) {
         MaterialTheme.colorScheme.onPrimaryContainer,
     )
 }
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun averageStyle() = SourceStyle(
-    MaterialShapes.SoftBurst.toShape(),
-    MaterialTheme.colorScheme.primaryContainer,
-    MaterialTheme.colorScheme.onPrimaryContainer,
-)
 
 @Composable
 internal fun StarRow(score: Double, size: Dp = 16.dp, modifier: Modifier = Modifier) {
@@ -300,6 +272,7 @@ private fun LoadingContent(modifier: Modifier) {
 
 private val PreviewRatings = TitleRatings(
     listOf(
+        TitleRating(ReviewSource.ANILIST, 9.15, 1_033_247, "https://anilist.co/anime/154587", ReviewSource.MYANIMELIST),
         TitleRating(ReviewSource.ANILIST, 9.0, 220_792, "https://anilist.co/anime/154587"),
         TitleRating(ReviewSource.MYANIMELIST, 9.3, 812_455, "https://myanimelist.net/anime/52991"),
     ),

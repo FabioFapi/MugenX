@@ -1,19 +1,25 @@
 package com.rix.mugenx.feature.player
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +45,8 @@ import com.rix.mugenx.core.player.media3
 
 /**
  * Android player pieces: Media3's PlayerView without its own controls, window brightness,
- * Picture-in-Picture state, immersive mode and the Cast button.
+ * Picture-in-Picture state, immersive mode, the Cast button and, before Android 10, the permission
+ * needed to save a screenshot.
  */
 
 fun ResizeModeOption.toMedia3() = when (this) {
@@ -69,6 +76,7 @@ actual fun PlayerSurface(
     modifier: Modifier,
     resizeMode: ResizeModeOption,
     subtitleStyle: SubtitleStyle,
+    capture: VideoFrameCapture?,
 ) {
     val media3 = (player as PlayerEngine).media3()
     AndroidView(
@@ -81,10 +89,12 @@ actual fun PlayerSurface(
         },
         update = { view ->
             view.player = media3
+            capture?.source = view::framePng
             view.resizeMode = resizeMode.toMedia3()
             view.subtitleView?.setFixedTextSize(Cue.TEXT_SIZE_TYPE_ABSOLUTE, BASE_SUBTITLE_SP * subtitleStyle.scalePercent / 100f)
             view.subtitleView?.setStyle(subtitleStyle.toCaptionStyle())
         },
+        onRelease = { capture?.source = null },
     )
 }
 
@@ -147,6 +157,21 @@ actual fun FullScreenPlayerEffect() {
             activity.window.attributes = activity.window.attributes.apply {
                 screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
+        }
+    }
+}
+
+@Composable
+actual fun rememberScreenshotAction(onScreenshot: () -> Unit): () -> Unit {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return onScreenshot
+    val context = LocalContext.current
+    val current by rememberUpdatedState(onScreenshot)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { current() }
+    return {
+        if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            current()
+        } else {
+            permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
 }

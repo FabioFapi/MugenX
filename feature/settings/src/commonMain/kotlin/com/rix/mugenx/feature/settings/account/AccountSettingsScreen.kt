@@ -32,10 +32,10 @@ import com.rix.mugenx.feature.settings.guide.CloudSyncSetupGuide
 import com.rix.mugenx.feature.settings.guide.SetupGuideButton
 import org.koin.compose.viewmodel.koinViewModel
 
-private enum class PendingLogin { ANILIST, MYANIMELIST }
+private enum class PendingLogin { ANILIST, MYANIMELIST, KITSU, SIMKL }
 
 /**
- * Account settings: AniList and MyAnimeList linking (disconnecting asks first) and their automatic progress updates, and the
+ * Account settings: AniList, MyAnimeList, Kitsu and Simkl linking (disconnecting asks first) and their automatic progress updates, and the
  * cloud sync accounts on the user's own Supabase project (CloudSyncSection), whose setup guide
  * opens from the info button of the header.
  */
@@ -51,6 +51,10 @@ fun AccountSettingsScreen(
     val aniListMessage by viewModel.aniListLoginMessage.collectAsStateWithLifecycle()
     val malUser by viewModel.myAnimeListUser.collectAsStateWithLifecycle()
     val malMessage by viewModel.myAnimeListLoginMessage.collectAsStateWithLifecycle()
+    val kitsuUser by viewModel.kitsuUser.collectAsStateWithLifecycle()
+    val simklUser by viewModel.simklUser.collectAsStateWithLifecycle()
+    val simklLogin by viewModel.simklLogin.collectAsStateWithLifecycle()
+    var kitsuLogin by remember { mutableStateOf(false) }
     val openAuthPage = rememberOpenAuthPage()
     var pendingLogin by remember { mutableStateOf<PendingLogin?>(null) }
     var confirmLogout by remember { mutableStateOf<PendingLogin?>(null) }
@@ -115,21 +119,91 @@ fun AccountSettingsScreen(
                     },
                 )
             }
+
+            val kitsu = kitsuUser
+            if (kitsu != null) {
+                SettingsListItem(
+                    title = "Kitsu",
+                    subtitle = stringResource(Res.string.settings_anilist_connected_as, kitsu.name),
+                    trailing = { TextButton(onClick = { confirmLogout = PendingLogin.KITSU }) { Text(stringResource(Res.string.settings_disconnect_anilist)) } },
+                )
+                SettingsSwitchItem(
+                    title = stringResource(Res.string.settings_kitsu_progress),
+                    subtitle = stringResource(Res.string.settings_kitsu_progress_summary),
+                    checked = preferences.kitsuAutoProgress,
+                    onCheckedChange = viewModel::setKitsuAutoProgress,
+                )
+            } else {
+                SettingsListItem(
+                    title = "Kitsu",
+                    subtitle = stringResource(Res.string.settings_anilist_not_connected),
+                    onClick = { kitsuLogin = true },
+                )
+            }
+
+            val simkl = simklUser
+            when {
+                !viewModel.simklEnabled -> SettingsListItem(
+                    title = "Simkl",
+                    subtitle = stringResource(Res.string.settings_mal_not_configured),
+                )
+                simkl != null -> {
+                    SettingsListItem(
+                        title = "Simkl",
+                        subtitle = stringResource(Res.string.settings_anilist_connected_as, simkl.name),
+                        trailing = { TextButton(onClick = { confirmLogout = PendingLogin.SIMKL }) { Text(stringResource(Res.string.settings_disconnect_anilist)) } },
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(Res.string.settings_simkl_progress),
+                        subtitle = stringResource(Res.string.settings_simkl_progress_summary),
+                        checked = preferences.simklAutoProgress,
+                        onCheckedChange = viewModel::setSimklAutoProgress,
+                    )
+                }
+                else -> SettingsListItem(
+                    title = "Simkl",
+                    subtitle = stringResource(Res.string.settings_anilist_not_connected),
+                    onClick = viewModel::startSimklLogin,
+                )
+            }
         }
 
         CloudSyncSection()
     }
 
     confirmLogout?.let { account ->
-        val name = if (account == PendingLogin.ANILIST) "AniList" else "MyAnimeList"
+        val name = when (account) {
+            PendingLogin.ANILIST -> "AniList"
+            PendingLogin.MYANIMELIST -> "MyAnimeList"
+            PendingLogin.KITSU -> "Kitsu"
+            PendingLogin.SIMKL -> "Simkl"
+        }
         SettingsConfirmDialog(
             title = stringResource(Res.string.settings_disconnect_title, name),
             text = stringResource(Res.string.settings_disconnect_message, name),
             confirmLabel = stringResource(Res.string.settings_disconnect_anilist),
-            onConfirm = if (account == PendingLogin.ANILIST) viewModel::logoutAniList else viewModel::logoutMyAnimeList,
+            onConfirm = when (account) {
+                PendingLogin.ANILIST -> viewModel::logoutAniList
+                PendingLogin.MYANIMELIST -> viewModel::logoutMyAnimeList
+                PendingLogin.KITSU -> viewModel::logoutKitsu
+                PendingLogin.SIMKL -> viewModel::logoutSimkl
+            },
             onDismiss = { confirmLogout = null },
         )
     }
+
+    if (kitsuLogin) {
+        KitsuLoginDialog(viewModel = viewModel, onDismiss = { kitsuLogin = false })
+    }
+    simklLogin?.let { login ->
+        SimklLoginDialog(
+            state = login,
+            onOpen = openAuthPage,
+            onRetry = viewModel::startSimklLogin,
+            onDismiss = viewModel::cancelSimklLogin,
+        )
+    }
+    LaunchedEffect(kitsuUser) { if (kitsuUser != null) kitsuLogin = false }
 
     aniListMessage?.let { message ->
         AlertDialog(

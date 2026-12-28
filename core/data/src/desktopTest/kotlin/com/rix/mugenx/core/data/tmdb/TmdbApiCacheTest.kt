@@ -52,6 +52,16 @@ class TmdbApiCacheTest {
     private suspend fun title(from: TmdbApi = api, language: String = "it-IT") = from.details(TmdbKind.TV, 1, language).name
 
     @Test
+    fun aSeriesAlreadySavedStillHasItsNextEpisode() = runBlocking<Unit> {
+        body = """{"id":1,"name":"Old","next_episode_to_air":{"air_date":"2026-12-30","episode_number":5}}"""
+        title()
+        assertEquals(5, api.tvAiring(1, "it-IT").nextEpisode?.episodeNumber)
+        assertEquals("Old", title())
+        assertEquals(5, api().tvAiring(1, "it-IT").nextEpisode?.episodeNumber)
+        assertEquals(2, calls.get())
+    }
+
+    @Test
     fun anAnswerIsNotAskedAgainForADay() = runBlocking<Unit> {
         title()
         now += DAY - 1

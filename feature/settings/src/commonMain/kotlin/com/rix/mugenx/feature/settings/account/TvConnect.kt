@@ -75,7 +75,7 @@ class TvConnectViewModel(private val sync: SyncManager) : ViewModel() {
     val uiState: StateFlow<TvConnectUiState> = _uiState.asStateFlow()
 
     fun open() {
-        val account = sync.accounts.value.firstOrNull { it.id == sync.activeAccountId.value }
+        val account = sync.accounts.value.firstOrNull { it.id == sync.activeAccountId.value && it.project != null }
         _uiState.value = TvConnectUiState(project = account?.project ?: sync.lastProject.value, email = account?.email.orEmpty())
     }
 

@@ -2,7 +2,10 @@ package com.rix.mugenx.core.ui.platform
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -10,13 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.rix.mugenx.core.common.ioDispatcher
-import java.awt.FileDialog
-import java.awt.Frame
+import com.rix.mugenx.core.resources.Res
+import com.rix.mugenx.core.resources.file_picker_folder
+import com.rix.mugenx.core.resources.file_picker_open
+import com.rix.mugenx.core.resources.file_picker_save
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
-import java.io.File
-import javax.swing.JFileChooser
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 actual fun platformDynamicColorScheme(dark: Boolean): ColorScheme? = null
@@ -43,16 +48,17 @@ actual fun rememberOpenFileLauncher(
     mimeTypes: List<String>,
     extensions: List<String>,
     onResult: (PickedFile?) -> Unit,
-): () -> Unit = remember(extensions) {
-    {
-        val dialog = FileDialog(null as Frame?, null, FileDialog.LOAD).apply {
-            if (extensions.isNotEmpty()) {
-                setFilenameFilter { _, name -> extensions.any { name.endsWith(".$it", ignoreCase = true) } }
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val title = stringResource(Res.string.file_picker_open)
+    val currentOnResult by rememberUpdatedState(onResult)
+    return remember(scope, title, extensions) {
+        {
+            scope.launch {
+                val file = FileDialogs.openFile(title, extensions)
+                currentOnResult(file?.let { f -> PickedFile(f.name, f.absolutePath) { withContext(ioDispatcher) { f.readBytes() } } })
             }
-            isVisible = true
         }
-        val file = dialog.files.firstOrNull()
-        onResult(file?.let { f -> PickedFile(f.name, f.absolutePath) { withContext(ioDispatcher) { f.readBytes() } } })
     }
 }
 
@@ -60,31 +66,27 @@ actual fun rememberOpenFileLauncher(
 actual fun rememberSaveFileLauncher(
     mimeType: String,
     onResult: (SaveTarget?) -> Unit,
-): (suggestedName: String) -> Unit = remember(mimeType) {
-    { suggestedName: String ->
-        val dialog = FileDialog(null as Frame?, null, FileDialog.SAVE).apply {
-            file = suggestedName
-            isVisible = true
+): (suggestedName: String) -> Unit {
+    val scope = rememberCoroutineScope()
+    val title = stringResource(Res.string.file_picker_save)
+    val currentOnResult by rememberUpdatedState(onResult)
+    return remember(scope, title) {
+        { suggestedName: String ->
+            scope.launch {
+                val file = FileDialogs.saveFile(title, suggestedName)
+                currentOnResult(file?.let { f -> SaveTarget(f.name) { bytes -> withContext(ioDispatcher) { f.writeBytes(bytes) } } })
+            }
         }
-        val name = dialog.file
-        val dir = dialog.directory
-        onResult(
-            if (name == null || dir == null) {
-                null
-            } else {
-                val target = File(dir, name)
-                SaveTarget(target.name) { bytes -> withContext(ioDispatcher) { target.writeBytes(bytes) } }
-            },
-        )
     }
 }
 
 @Composable
-actual fun rememberPickFolderLauncher(onResult: (String?) -> Unit): () -> Unit = remember {
-    {
-        val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
-        val picked = if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile?.absolutePath else null
-        onResult(picked)
+actual fun rememberPickFolderLauncher(onResult: (String?) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val title = stringResource(Res.string.file_picker_folder)
+    val currentOnResult by rememberUpdatedState(onResult)
+    return remember(scope, title) {
+        { scope.launch { currentOnResult(FileDialogs.pickFolder(title)?.absolutePath) } }
     }
 }
 

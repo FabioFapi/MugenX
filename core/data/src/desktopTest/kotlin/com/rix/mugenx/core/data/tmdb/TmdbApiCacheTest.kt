@@ -116,6 +116,17 @@ class TmdbApiCacheTest {
     }
 
     @Test
+    fun onlyWhatTheAppReadsIsSaved() = runBlocking<Unit> {
+        body = """{"season_number":1,"episodes":[{"episode_number":1,"name":"One","vote_average":8.5,"crew":[{"name":"X"}],"guest_stars":[{"name":"Y"}]}]}"""
+        val first = api.season(1, 1, "it-IT")
+        val saved = dao.rows.values.single().body!!
+        assertTrue("crew" !in saved && "guest_stars" !in saved, saved)
+        assertEquals("One" to 8.5, first.episodes.single().let { it.name to it.voteAverage })
+        assertEquals(first, api().season(1, 1, "it-IT"))
+        assertEquals(1, calls.get())
+    }
+
+    @Test
     fun theSameRequestAskedTogetherIsMadeOnce() = runBlocking<Unit> {
         answerDelayMs = 100
         assertEquals(List(5) { "Old" }, List(5) { async { title() } }.awaitAll())

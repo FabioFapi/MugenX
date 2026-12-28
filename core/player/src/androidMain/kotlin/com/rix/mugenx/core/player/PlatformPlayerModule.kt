@@ -51,6 +51,7 @@ actual val platformPlayerModule: Module = module {
         PlayerEngineFactory { config -> Media3PlayerEngine(context, cacheSource, config) }
     }
     single<VolumeOutput> { SystemVolumeOutput(androidContext()) }
+    single<ScreenshotRepository> { MediaStoreScreenshotRepository(androidContext()) }
     single { DownloadNotifications(androidContext()) }
     single { Media3DownloadRepository(androidContext(), get(), get(), get(), get()) } bind DownloadRepository::class
     single<CacheRepository> { Media3CacheRepository(get(PlayerQualifiers.STREAM_CACHE)) }

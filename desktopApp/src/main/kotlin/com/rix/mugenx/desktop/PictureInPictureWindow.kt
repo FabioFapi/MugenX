@@ -1,5 +1,6 @@
 package com.rix.mugenx.desktop
 
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -19,7 +20,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.AwtWindow as ComposeAwtWindow
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import com.rix.mugenx.core.network.SettingsRepository
@@ -35,12 +38,16 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.Window as AwtWindow
+import java.nio.file.Path
+import javax.swing.JFrame
 import javax.swing.WindowConstants
 import kotlinx.coroutines.delay
 
 /**
  * The small always-on-top window that keeps a playing video in view when the user goes to another
  * workspace (see [PictureInPictureState]); the "Picture-in-picture" player setting turns it off.
+ * On Wayland it is a [WaylandFrame]: Plasma puts it in place through
+ * [KWinWorkspaces], Hyprland through [HyprlandWorkspaces].
  * On Linux it is resizable for the window manager too, which may take the drags on its border.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -48,6 +55,7 @@ import kotlinx.coroutines.delay
 internal fun ApplicationScope.PictureInPictureWindow(
     controller: PlayerController,
     settings: SettingsRepository,
+    cache: Path,
     appWindow: AwtWindow?,
     appWindowShown: () -> Boolean,
     onOpenApp: () -> Unit,
@@ -55,7 +63,7 @@ internal fun ApplicationScope.PictureInPictureWindow(
     val preferences by settings.preferences.collectAsState()
     val nowPlaying by controller.nowPlaying.collectAsState()
     val player by controller.player.collectAsState()
-    val workspaces = remember { systemWorkspaces() }
+    val workspaces = remember { systemWorkspaces(cache) }
     val state = remember { PictureInPictureState() }
     var visible by remember { mutableStateOf(false) }
     val bounds = remember { LastBounds() }
@@ -79,17 +87,15 @@ internal fun ApplicationScope.PictureInPictureWindow(
 
     var opening by remember { mutableStateOf(0) }
     key(opening) {
-        Window(
-            create = { createPictureInPictureWindow(bounds.value ?: defaultBounds(appWindow)) },
-            dispose = { window ->
-                bounds.value = window.bounds
-                window.dispose()
-            },
+        PictureInPictureHost(
+            bounds = { bounds.value ?: defaultBounds(appWindow) },
+            onClosed = { bounds.value = it },
         ) {
             LaunchedEffect(window) {
                 if (isMacOs()) {
                     floatOverOtherApps()
                 } else {
+                    while (!workspaces.placePictureInPicture(window)) delay(PLACE_POLL_MS)
                     delay(WORKSPACE_POLL_MS)
                     while (workspaces.isOnCurrent(window) != false) delay(WORKSPACE_POLL_MS)
                     opening++
@@ -98,7 +104,10 @@ internal fun ApplicationScope.PictureInPictureWindow(
             MugenXTheme(ThemePreferences(useDarkTheme = true, primarySeedColor = Color(preferences.primarySeedArgb))) {
                 PictureInPictureFrame(
                     player = player,
-                    onOpenApp = onOpenApp,
+                    onOpenApp = {
+                        onOpenApp()
+                        appWindow?.let(workspaces::goTo)
+                    },
                     onClose = {
                         state.dismiss()
                         player.pause()
@@ -110,8 +119,41 @@ internal fun ApplicationScope.PictureInPictureWindow(
     }
 }
 
+private class PictureInPictureScope(val window: AwtWindow, val frame: FrameWindowScope?)
+
 @Composable
-internal fun FrameWindowScope.PictureInPictureFrame(
+private fun PictureInPictureHost(
+    bounds: () -> Rectangle,
+    onClosed: (Rectangle) -> Unit,
+    content: @Composable PictureInPictureScope.() -> Unit,
+) {
+    if (LinuxToolkit.isWayland) {
+        ComposeAwtWindow(
+            create = {
+                WaylandFrame { window -> remember(window) { PictureInPictureScope(window, null) }.content() }
+                    .apply { asPictureInPicture(bounds()) }
+            },
+            dispose = { window ->
+                onClosed(window.bounds)
+                window.dispose()
+            },
+        )
+        return
+    }
+    Window(
+        create = { ComposeWindow().apply { asPictureInPicture(bounds()) } },
+        dispose = { window ->
+            onClosed(window.bounds)
+            window.dispose()
+        },
+    ) {
+        val scope = this
+        remember(scope) { PictureInPictureScope(scope.window, scope) }.content()
+    }
+}
+
+@Composable
+private fun PictureInPictureScope.PictureInPictureFrame(
     player: AppPlayer,
     onOpenApp: () -> Unit,
     onClose: () -> Unit,
@@ -119,19 +161,24 @@ internal fun FrameWindowScope.PictureInPictureFrame(
     val pointer = remember { MutableInteractionSource() }
     val hovered by pointer.collectIsHoveredAsState()
     Box(modifier = Modifier.fillMaxSize().hoverable(pointer)) {
-        WindowDraggableArea {
+        val video = @Composable {
             PictureInPicturePlayer(player = player, controlsVisible = hovered, onOpenApp = onOpenApp, onClose = onClose)
         }
-        WindowResizeEdges(enabled = true)
+        if (frame != null) {
+            frame.WindowDraggableArea { video() }
+            frame.WindowResizeEdges(enabled = true)
+        } else {
+            Box(Modifier.pointerInput(window) { detectDragGestures(onDragStart = { moveWithPointer(window) }) { _, _ -> } }) { video() }
+        }
     }
 }
 
-internal fun createPictureInPictureWindow(bounds: Rectangle): ComposeWindow = ComposeWindow().apply {
+private fun JFrame.asPictureInPicture(bounds: Rectangle) {
     type = AwtWindow.Type.UTILITY
     title = PIP_TITLE
     isUndecorated = true
     isAlwaysOnTop = true
-    isResizable = isX11Desktop()
+    isResizable = isLinuxDesktop()
     focusableWindowState = false
     defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
     minimumSize = PipMinimumSize
@@ -166,7 +213,8 @@ private class LastBounds {
 
 private val PipSize = Dimension(420, 236)
 private val PipMinimumSize = Dimension(240, 135)
-private const val PIP_TITLE = "Picture-in-Picture"
-private const val PIP_MARGIN = 16
+internal const val PIP_TITLE = "Picture-in-Picture"
+internal const val PIP_MARGIN = 16
 private const val WORKSPACE_POLL_MS = 500L
 private const val RETURN_POLL_MS = 100L
+private const val PLACE_POLL_MS = 50L

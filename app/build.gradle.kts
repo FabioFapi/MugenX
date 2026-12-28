@@ -49,6 +49,9 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.koin.test)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
             }
         }
     }

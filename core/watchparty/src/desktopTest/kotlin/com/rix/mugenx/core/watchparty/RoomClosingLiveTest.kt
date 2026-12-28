@@ -2,7 +2,9 @@ package com.rix.mugenx.core.watchparty
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rix.mugenx.core.common.AppPaths
+import com.rix.mugenx.core.data.AdultContentRepository
 import com.rix.mugenx.core.data.PluginLoader
+import com.rix.mugenx.core.data.profile.ProfileStore
 import com.rix.mugenx.core.data.ProviderAggregator
 import com.rix.mugenx.core.data.ProviderRegistry
 import com.rix.mugenx.core.database.InstalledPluginDao
@@ -126,7 +128,7 @@ class RoomClosingLiveTest {
             http,
             WatchPartyPreferences(store("party")),
             player,
-            ProviderAggregator(ProviderRegistry(stub(), NoPlugins(http, dir.toOkioPath()))),
+            ProviderAggregator(ProviderRegistry(stub(), NoPlugins(http, dir.toOkioPath()), AdultContentRepository(ProfileStore(store("profiles")), stub()))),
             SharedPlayback(),
         )
 

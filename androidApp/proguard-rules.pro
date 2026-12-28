@@ -35,6 +35,8 @@
 
 -keep class * extends androidx.work.ListenableWorker { <init>(...); }
 
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
 -dontwarn javax.naming.**

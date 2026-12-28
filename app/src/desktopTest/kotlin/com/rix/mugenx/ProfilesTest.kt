@@ -1,6 +1,7 @@
 package com.rix.mugenx
 
 import com.rix.mugenx.core.common.AppPaths
+import com.rix.mugenx.core.data.AdultContentRepository
 import com.rix.mugenx.core.data.AppNotifier
 import com.rix.mugenx.core.data.NotificationChannelKind
 import com.rix.mugenx.core.data.ReleaseReminderRepository
@@ -22,7 +23,7 @@ import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.sync.AccountResult
 import com.rix.mugenx.core.sync.SupabaseProject
 import com.rix.mugenx.core.sync.SyncManager
-import com.rix.mugenx.core.sync.SupabaseException
+import com.rix.mugenx.core.sync.SyncException
 import com.rix.mugenx.core.sync.SyncPhase
 import com.rix.mugenx.core.sync.tv.TvSignIn
 import com.rix.mugenx.core.sync.tv.TvSignInCode
@@ -256,6 +257,30 @@ class ProfilesTest {
     }
 
     @Test
+    fun theAdultContentChoiceFollowsTheProfile() = runBlocking {
+        val server = Server()
+        try {
+            val phone = Device("phone")
+            phone.koin.get<AdultContentRepository>().setShown(true)
+            val restored = Device("restored")
+            restored.koin.get<BackupRepository>().import(phone.koin.get<BackupRepository>().export())
+            assertTrue(restored.koin.get<AdultContentRepository>().shown.first())
+
+            phone.signIn(server)
+            phone.syncUntil("upload") { server.live("profile") == 1 }
+            val tv = Device("tv")
+            val shown = tv.koin.get<AdultContentRepository>().shown
+            tv.signIn(server)
+            tv.syncUntil("on") { shown.first() }
+            phone.koin.get<AdultContentRepository>().setShown(false)
+            phone.syncUntil("off uploaded") { server.live("profile") == 0 }
+            tv.syncUntil("off") { !shown.first() }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
     fun theTvSignsInFromThePhone() = runBlocking {
         val server = Server()
         try {
@@ -277,7 +302,7 @@ class ProfilesTest {
             }
             val code = withTimeout(5_000) { waiting.await() }
             fun request(password: String) = TvSignInRequest(server.project.url, "key", "home@example.com", password)
-            assertEquals(TvSignInReply(false, SupabaseException.Kind.INVALID_CREDENTIALS, "wrong"), sendTvSignIn(code, request("wrong")))
+            assertEquals(TvSignInReply(false, SyncException.Kind.INVALID_CREDENTIALS, "wrong"), sendTvSignIn(code, request("wrong")))
             assertEquals(TvSignInReply(true), sendTvSignIn(code, request("secret")))
             withTimeout(5_000) { page.join() }
             assertEquals(TvSignInState.Done, states.last())

@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Room entity of an installed provider plugin: where it was downloaded from, how to load it
- * and the installed version (null for plugins installed before versions were recorded).
+ * and the installed version (null for plugins installed before versions were recorded), and
+ * whether it is marked as adult.
  */
 
 @Serializable
@@ -20,4 +21,5 @@ data class InstalledPluginEntity(
     val enabled: Boolean,
     val installedAtEpochMillis: Long,
     val version: String? = null,
+    val nsfw: Boolean = false,
 )

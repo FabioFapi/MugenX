@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,7 +108,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-enum class DesktopLibrarySection { SAVED, UPDATES, DOWNLOADS, ANILIST, MYANIMELIST }
+enum class DesktopLibrarySection { SAVED, UPDATES, DOWNLOADS, ANILIST, MYANIMELIST, KITSU, SIMKL }
 
 /**
  * The library on a wide window (desktop, tablet) and on TV, as one page: a fixed column on the left with the sections
@@ -125,6 +126,8 @@ fun DesktopLibraryScreen(
     downloads: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: DesktopLibrarySection = DesktopLibrarySection.SAVED,
+    showUpdates: Boolean = false,
+    onUpdatesShown: () -> Unit = {},
     viewModel: LibraryViewModel = koinViewModel(),
     updatesViewModel: UpdatesViewModel = koinViewModel(),
     onBrowseCatalog: (() -> Unit)? = null,
@@ -134,9 +137,16 @@ fun DesktopLibraryScreen(
     val assignments by viewModel.assignments.collectAsStateWithLifecycle()
     val aniListUser by viewModel.aniListUser.collectAsStateWithLifecycle()
     val myAnimeListUser by viewModel.myAnimeListUser.collectAsStateWithLifecycle()
+    val kitsuUser by viewModel.kitsuUser.collectAsStateWithLifecycle()
+    val simklUser by viewModel.simklUser.collectAsStateWithLifecycle()
     val updates by updatesViewModel.titles.collectAsStateWithLifecycle()
 
     var section by rememberSaveable { mutableStateOf(initialSection) }
+    LaunchedEffect(showUpdates) {
+        if (!showUpdates) return@LaunchedEffect
+        section = DesktopLibrarySection.UPDATES
+        onUpdatesShown()
+    }
     var status by rememberSaveable { mutableStateOf<LibraryStatus?>(null) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var manageCategories by rememberSaveable { mutableStateOf(false) }
@@ -144,6 +154,8 @@ fun DesktopLibraryScreen(
     val shownSection = when (section) {
         DesktopLibrarySection.ANILIST -> section.takeIf { aniListUser != null }
         DesktopLibrarySection.MYANIMELIST -> section.takeIf { myAnimeListUser != null }
+        DesktopLibrarySection.KITSU -> section.takeIf { kitsuUser != null }
+        DesktopLibrarySection.SIMKL -> section.takeIf { simklUser != null }
         else -> section
     } ?: DesktopLibrarySection.SAVED
     val entries = (entriesState as? LoadState.Success)?.data.orEmpty()
@@ -152,6 +164,8 @@ fun DesktopLibraryScreen(
         when (it) {
             DesktopLibrarySection.ANILIST -> aniListUser != null
             DesktopLibrarySection.MYANIMELIST -> myAnimeListUser != null
+            DesktopLibrarySection.KITSU -> kitsuUser != null
+            DesktopLibrarySection.SIMKL -> simklUser != null
             else -> true
         }
     }
@@ -165,6 +179,8 @@ fun DesktopLibraryScreen(
     val selectedKey = when {
         shownSection == DesktopLibrarySection.ANILIST -> "anilist"
         shownSection == DesktopLibrarySection.MYANIMELIST -> "mal"
+        shownSection == DesktopLibrarySection.KITSU -> "kitsu"
+        shownSection == DesktopLibrarySection.SIMKL -> "simkl"
         shownSection != DesktopLibrarySection.SAVED -> "section:${shownSection.name}"
         category != null -> "category:${category.id}"
         status != null -> "status:${status?.name}"
@@ -249,7 +265,7 @@ fun DesktopLibraryScreen(
                     )
                 }
             }
-            if (aniListUser != null || myAnimeListUser != null) {
+            if (aniListUser != null || myAnimeListUser != null || kitsuUser != null || simklUser != null) {
                 header(Res.string.library_linked_accounts)
                 if (aniListUser != null) {
                     item(key = "anilist", contentType = "entry") {
@@ -259,6 +275,16 @@ fun DesktopLibraryScreen(
                 if (myAnimeListUser != null) {
                     item(key = "mal", contentType = "entry") {
                         ColumnItem("MyAnimeList", selected = shownSection == DesktopLibrarySection.MYANIMELIST, onClick = { section = DesktopLibrarySection.MYANIMELIST }, modifier = focusOf("mal"))
+                    }
+                }
+                if (kitsuUser != null) {
+                    item(key = "kitsu", contentType = "entry") {
+                        ColumnItem("Kitsu", selected = shownSection == DesktopLibrarySection.KITSU, onClick = { section = DesktopLibrarySection.KITSU }, modifier = focusOf("kitsu"))
+                    }
+                }
+                if (simklUser != null) {
+                    item(key = "simkl", contentType = "entry") {
+                        ColumnItem("Simkl", selected = shownSection == DesktopLibrarySection.SIMKL, onClick = { section = DesktopLibrarySection.SIMKL }, modifier = focusOf("simkl"))
                     }
                 }
             }
@@ -295,6 +321,8 @@ fun DesktopLibraryScreen(
                 DesktopLibrarySection.DOWNLOADS -> Box(framed) { downloads() }
                 DesktopLibrarySection.ANILIST -> Box(framed) { AniListLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle) }
                 DesktopLibrarySection.MYANIMELIST -> Box(framed) { MyAnimeListLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle) }
+                DesktopLibrarySection.KITSU -> Box(framed) { KitsuLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle) }
+                DesktopLibrarySection.SIMKL -> Box(framed) { SimklLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle) }
             }
         }
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_continue_name">Continue watching</string>
+    <string name="widget_continue_description">What you started, to resume with a tap</string>
+    <string name="widget_new_episodes_name">New episodes</string>
+    <string name="widget_new_episodes_description">New episodes of the series you follow</string>
+    <string name="widget_calendar_name">Release calendar</string>
+    <string name="widget_calendar_description">When the series you follow come out, day by day</string>
+    <string name="widget_preview_title">Series title</string>
+    <string name="widget_preview_episode">Episode 5</string>
+</resources>

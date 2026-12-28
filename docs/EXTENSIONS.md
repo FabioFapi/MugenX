@@ -81,11 +81,27 @@ The filter button next to the search field opens a sheet with the filters of the
 - **Language**: one or more languages ("Multilingual" is for extensions that cover several).
 - **Type**: one or more content types (movies, series, anime…).
 - **Format**: MugenX plugins or Android extensions (APK), when the repository has both.
-- **Show 18+ plugins**: turn it off to hide the plugins marked as adult.
+- **Show 18+ plugins**: turn it off to hide the plugins marked as adult. It is there only when
+  [18+ extensions](#18-extensions) are on.
 
 Filters apply while the sheet is open and the button at the bottom shows how many plugins are left.
 The filters that are on appear as chips under the search field: tap one to remove it. Search and
 filters start empty every time a page is opened.
+
+## 18+ extensions
+
+Extensions marked as adult by their repository, or by the extension itself, are hidden until you turn on
+**Settings → General → Show 18+ extensions**. While it is off:
+
+- their sources are not used by Home, search, the catalog and the calendar;
+- the titles saved or watched from them are left out of the library, history, stats and *Continue
+  watching*, and new episodes are not announced. Nothing is deleted: they come back when you turn it on;
+- the plugins are not listed in *Extensions*, where a note says how many are hidden.
+
+Each profile has its own choice, which is part of backups and Cloud sync. It is not protected by a
+password. The mark belongs to the whole extension: a source that mixes adult and other titles is hidden
+entirely if it is marked, and adult titles of a source that is not marked are still shown. Downloaded
+videos stay in the downloads list.
 
 ## Updates
 

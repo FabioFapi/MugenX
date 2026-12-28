@@ -151,7 +151,7 @@ class BackupRepository(
     suspend fun import(content: String): BackupImportSummary {
         val payload = json.decodeFromString<BackupPayload>(content)
         val main = payload.mainProfile
-        if (main?.name != null) profiles.restore(main)
+        if (main?.isCustomized == true) profiles.restore(main)
         restorePersonalData(
             BackupProfile(
                 profile = main ?: profiles.activeProfile.first(),

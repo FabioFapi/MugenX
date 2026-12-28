@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,24 +45,30 @@ import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.sync.SupabaseProject
 import com.rix.mugenx.core.sync.SyncAccount
 import com.rix.mugenx.core.sync.SyncPhase
+import com.rix.mugenx.core.sync.WebDavServer
+import com.rix.mugenx.core.sync.tv.TvSignInCode
 import com.rix.mugenx.core.ui.component.SettingsListItem
 import com.rix.mugenx.core.ui.component.SettingsGroup
 import com.rix.mugenx.core.ui.text.asString
 import org.jetbrains.compose.resources.stringResource
 import com.rix.mugenx.core.ui.device.LocalIsTv
+import com.rix.mugenx.core.ui.platform.rememberLocalNetworkPermission
 import com.rix.mugenx.core.ui.platform.rememberQrScanner
+import com.rix.mugenx.feature.settings.platform.rememberOpenAuthPage
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 private sealed interface AccountDialog {
     data object Project : AccountDialog
+    data class WebDav(val url: String = "", val username: String = "") : AccountDialog
     data class Credentials(val project: SupabaseProject, val email: String = "") : AccountDialog
 }
 
 /**
- * Cloud sync section of the Account settings: the saved Supabase accounts (tap to switch or to
+ * Cloud sync section of the Account settings: the saved Supabase, WebDAV and Google Drive accounts (tap to switch or to
  * sign in again), sync status and "Sync now", local-only mode, and the add-account dialog
- * (project URL and anon key first, then email and password to sign in or create the account).
+ * (project URL and anon key first, then email and password to sign in or create the account; for
+ * WebDAV address, username and password together; for Google Drive a code to approve).
  */
 @Composable
 fun CloudSyncSection(viewModel: CloudSyncViewModel = koinViewModel()) {
@@ -69,6 +77,8 @@ fun CloudSyncSection(viewModel: CloudSyncViewModel = koinViewModel()) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val googleDriveLogin by viewModel.googleDriveLogin.collectAsStateWithLifecycle()
+    val openPage = rememberOpenAuthPage()
     var dialog by remember { mutableStateOf<AccountDialog?>(null) }
     var scanning by remember { mutableStateOf<AccountDialog?>(null) }
     val isTv = LocalIsTv.current
@@ -93,7 +103,7 @@ fun CloudSyncSection(viewModel: CloudSyncViewModel = koinViewModel()) {
             }
             SettingsListItem(
                 title = account.email,
-                subtitle = "${hostOf(account.project.url) ?: account.project.url} · $subtitle",
+                subtitle = "${hostOf(account.address) ?: account.address} · $subtitle",
                 leading = {
                     Icon(
                         when {
@@ -113,7 +123,12 @@ fun CloudSyncSection(viewModel: CloudSyncViewModel = koinViewModel()) {
                 onClick = {
                     when {
                         busy -> Unit
-                        account.needsSignIn -> openDialog(AccountDialog.Credentials(account.project, account.email))
+                        account.needsSignIn -> {
+                            viewModel.clearDialogMessage()
+                            if (account.googleDrive != null) viewModel.startGoogleDriveLogin()
+                            account.webDav?.let { dialog = AccountDialog.WebDav(it.url, it.username) }
+                            account.project?.let { openDialog(AccountDialog.Credentials(it, account.email)) }
+                        }
                         active -> viewModel.syncNow()
                         activeId != null -> switchTo = account
                         else -> viewModel.activate(account.id)
@@ -142,17 +157,49 @@ fun CloudSyncSection(viewModel: CloudSyncViewModel = koinViewModel()) {
             )
         }
         SettingsListItem(
-            title = stringResource(if (accounts.isEmpty()) Res.string.cloud_sync_connect else Res.string.cloud_sync_add_account),
+            title = stringResource(Res.string.cloud_sync_connect),
             leading = { Icon(Icons.Filled.AddCircle, contentDescription = null) },
             onClick = {
                 viewModel.clearDialogMessage()
                 openDialog(viewModel.lastProject.value?.let { AccountDialog.Credentials(it) } ?: AccountDialog.Project)
             },
         )
+        SettingsListItem(
+            title = stringResource(Res.string.cloud_sync_connect_webdav),
+            subtitle = stringResource(Res.string.cloud_sync_connect_webdav_summary),
+            leading = { Icon(Icons.Filled.AddCircle, contentDescription = null) },
+            onClick = {
+                viewModel.clearDialogMessage()
+                dialog = AccountDialog.WebDav()
+            },
+        )
+        SettingsListItem(
+            title = stringResource(Res.string.cloud_sync_connect_drive),
+            subtitle = stringResource(
+                if (viewModel.googleDriveEnabled) Res.string.cloud_sync_connect_drive_summary else Res.string.settings_mal_not_configured,
+            ),
+            leading = { Icon(Icons.Filled.AddCircle, contentDescription = null) },
+            onClick = if (viewModel.googleDriveEnabled) viewModel::startGoogleDriveLogin else null,
+        )
         if (!isTv) ConnectTvItem()
     }
 
     dialog?.let { AddAccountDialogs(viewModel, it, onChange = { next -> dialog = next }) }
+
+    googleDriveLogin?.let { login ->
+        val code = (login as? GoogleDriveLoginState.Waiting)?.code
+        CodeSignInDialog(
+            title = stringResource(Res.string.cloud_sync_connect_drive),
+            hint = code?.let { stringResource(Res.string.cloud_sync_drive_hint, it.url.removePrefix("https://").removePrefix("www.")) },
+            code = code?.userCode,
+            qrText = code?.url,
+            openLabel = stringResource(Res.string.cloud_sync_drive_open),
+            error = (login as? GoogleDriveLoginState.Failed)?.message?.asString(),
+            onOpen = { code?.let { openPage(it.url) } },
+            onRetry = viewModel::startGoogleDriveLogin,
+            onDismiss = viewModel::cancelGoogleDriveLogin,
+        )
+    }
 
     scanning?.let { manual ->
         TvSignInDialog(
@@ -212,6 +259,7 @@ private fun AddAccountDialogs(viewModel: CloudSyncViewModel, step: AccountDialog
             onDismiss = { onChange(null) },
             onValid = { project -> onChange(AccountDialog.Credentials(project)) },
         )
+        is AccountDialog.WebDav -> WebDavDialog(viewModel, step, onDismiss = { onChange(null) })
         is AccountDialog.Credentials -> CredentialsDialog(
             viewModel = viewModel,
             state = step,
@@ -243,7 +291,7 @@ private fun ConnectTvItem() {
 @Composable
 fun CloudSignInDialog(onDismiss: () -> Unit, viewModel: CloudSyncViewModel = koinViewModel()) {
     var step by remember {
-        mutableStateOf(viewModel.lastProject.value?.let { AccountDialog.Credentials(it) } ?: AccountDialog.Project)
+        mutableStateOf<AccountDialog>(viewModel.lastProject.value?.let { AccountDialog.Credentials(it) } ?: AccountDialog.Project)
     }
     val isTv = LocalIsTv.current
     var scanning by remember { mutableStateOf(isTv) }
@@ -357,4 +405,69 @@ private fun CredentialsDialog(
             }
         },
     )
+}
+
+@Composable
+private fun WebDavDialog(viewModel: CloudSyncViewModel, state: AccountDialog.WebDav, onDismiss: () -> Unit) {
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val dialogMessage by viewModel.dialogMessage.collectAsStateWithLifecycle()
+    var url by remember(state) { mutableStateOf(state.url) }
+    var username by remember(state) { mutableStateOf(state.username) }
+    var password by remember(state) { mutableStateOf("") }
+    val ready = !busy && url.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
+    val signIn = { viewModel.signInWebDav(url, username, password, onDismiss) }
+    val signInAtHome = rememberLocalNetworkPermission { signIn() }
+    val connect = { if (isHomeServer(url)) signInAtHome() else signIn() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.cloud_sync_connect_webdav)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(Res.string.cloud_sync_webdav_hint), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it.trim() },
+                    label = { Text(stringResource(Res.string.cloud_sync_webdav_url)) },
+                    placeholder = { Text("https://cloud.example.com") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    keyboardActions = tvFormKeyboardActions(),
+                    modifier = Modifier.fillMaxWidth().tvTextInput(),
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text(stringResource(Res.string.cloud_sync_username)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = tvFormKeyboardActions(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).tvTextInput(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(Res.string.cloud_sync_password)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = tvFormKeyboardActions(onDone = { if (ready) connect() }),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).tvTextInput(),
+                )
+                dialogMessage?.let {
+                    Text(it.asString(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = ready, onClick = connect) { Text(stringResource(Res.string.cloud_sync_sign_in)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
+}
+
+private fun isHomeServer(url: String): Boolean {
+    val host = hostOf(WebDavServer.normalizeUrl(url) ?: return false)?.substringBefore(':') ?: return false
+    return TvSignInCode.isHomeAddress(host) || '.' !in host || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home")
 }

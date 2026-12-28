@@ -17,4 +17,5 @@ actual val platformPlayerModule: Module = module {
         }
     }
     single<VolumeOutput> { AppVolumeOutput }
+    single<ScreenshotRepository> { PicturesFolderScreenshotRepository() }
 }

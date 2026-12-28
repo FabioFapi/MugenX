@@ -65,7 +65,7 @@ import org.jetbrains.compose.resources.stringResource
  * and uninstall, and the plugins it offers that are not installed yet, with a button to install
  * them. Without one it is "Installed plugins", every installed plugin whatever repository it came
  * from. Both have a search field and a button that opens the filter sheet; the active filters are
- * chips under the field. Dialogs and sheets that answer a tap (details, install confirmation,
+ * chips under the field. A note counts the plugins hidden as 18+ content. Dialogs and sheets that answer a tap (details, install confirmation,
  * provider options) are owned by the caller.
  */
 
@@ -87,6 +87,7 @@ internal fun PluginListPage(
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val updates by viewModel.updates.collectAsStateWithLifecycle()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val showAdultContent by viewModel.showAdultContent.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     val loadErrors by viewModel.loadErrors.collectAsStateWithLifecycle()
@@ -95,9 +96,11 @@ internal fun PluginListPage(
     val isTesting by providersViewModel.isTesting.collectAsStateWithLifecycle()
 
     val togglesById = remember(toggles) { toggles.associateBy { it.id } }
-    val all = remember(repositoryUrl, installed, catalog.entries, updates) {
+    val everything = remember(repositoryUrl, installed, catalog.entries, updates) {
         buildPluginSections(repositoryUrl, installed, catalog.entries, updates)
     }
+    val all = remember(everything, showAdultContent) { if (showAdultContent) everything else everything.withoutAdult() }
+    val hiddenAsAdult = everything.size - all.size
     val sections = remember(all, filters) { all.filteredBy(filters) }
     val options = remember(all) { filterOptionsOf(all) }
     val pageUpdates = remember(sections) { sections.installed.mapNotNull { it.update } }
@@ -187,7 +190,7 @@ internal fun PluginListPage(
                         onUninstall = { onRequestUninstall(plugin.providerId, plugin.displayName) },
                     )
                 }
-            } else if (isInstalledPage) {
+            } else if (isInstalledPage && hiddenAsAdult == 0) {
                 item(key = "none-installed") {
                     Text(
                         stringResource(Res.string.extensions_no_installed),
@@ -218,11 +221,21 @@ internal fun PluginListPage(
                         TextButton(onClick = viewModel::resetFilters) { Text(stringResource(Res.string.extensions_filters_reset)) }
                     }
                 }
-            } else if (!isInstalledPage && all.size == 0 && !catalog.loading && !unreadable) {
+            } else if (!isInstalledPage && everything.size == 0 && !catalog.loading && !unreadable) {
                 item(key = "empty-repository") {
                     Text(
                         stringResource(Res.string.extensions_no_providers),
                         style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            if (hiddenAsAdult > 0) {
+                item(key = "hidden-adult") {
+                    Text(
+                        stringResource(Res.string.extensions_adult_hidden, hiddenAsAdult),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
                 }

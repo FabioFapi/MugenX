@@ -22,10 +22,19 @@ import com.rix.mugenx.core.data.anilist.AniListMedia
 import com.rix.mugenx.core.data.anilist.AniListRepository
 import com.rix.mugenx.core.data.anilist.AniListStatus
 import com.rix.mugenx.core.data.aniskip.AniSkipRepository
+import com.rix.mugenx.core.data.kitsu.KitsuMedia
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
+import com.rix.mugenx.core.data.kitsu.KitsuStatus
+import com.rix.mugenx.core.data.simkl.SimklMedia
+import com.rix.mugenx.core.data.simkl.SimklRef
+import com.rix.mugenx.core.data.simkl.SimklRepository
+import com.rix.mugenx.core.data.simkl.SimklStatus
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListMedia
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListStatus
 import com.rix.mugenx.core.data.reviews.TitleRatings
+import com.rix.mugenx.core.data.reviews.chosen
+import com.rix.mugenx.core.network.SettingsRepository
 import com.rix.mugenx.core.data.reviews.TitleReviews
 import com.rix.mugenx.core.data.reviews.TitleReviewsRepository
 import com.rix.mugenx.core.data.metadata.CardArt
@@ -53,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,7 +71,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * State of the details screen: title details, AniList characters, the list entries on the
- * linked AniList and MyAnimeList accounts, ratings (mean of AniList and MyAnimeList) and reviews,
+ * linked AniList, MyAnimeList, Kitsu and Simkl accounts, ratings (the platform chosen in the settings first) and reviews,
  * local library status, playback source resolution, downloads and the watched state of episodes.
  */
 
@@ -74,6 +84,8 @@ sealed interface TrackerPanelState<out M> {
 
 typealias AniListPanelState = TrackerPanelState<AniListMedia>
 typealias MyAnimeListPanelState = TrackerPanelState<MyAnimeListMedia>
+typealias KitsuPanelState = TrackerPanelState<KitsuMedia>
+typealias SimklPanelState = TrackerPanelState<SimklMedia>
 
 sealed interface ReviewsState {
     data object Hidden : ReviewsState
@@ -105,8 +117,11 @@ class DetailsViewModel(
     private val titleUpdates: TitleUpdatesRepository,
     private val reviewsRepository: TitleReviewsRepository,
     private val myAnimeListRepository: MyAnimeListRepository,
+    private val kitsuRepository: KitsuRepository,
+    private val simklRepository: SimklRepository,
     private val aniSkipRepository: AniSkipRepository,
     private val metadataRepository: TitleMetadataRepository,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     val categories: StateFlow<List<LibraryCategory>> = categoryRepository.observeCategories()
@@ -172,18 +187,32 @@ class DetailsViewModel(
     private val _myAnimeList = MutableStateFlow<MyAnimeListPanelState>(TrackerPanelState.Hidden)
     val myAnimeList: StateFlow<MyAnimeListPanelState> = _myAnimeList.asStateFlow()
 
+    private val _kitsu = MutableStateFlow<KitsuPanelState>(TrackerPanelState.Hidden)
+    val kitsu: StateFlow<KitsuPanelState> = _kitsu.asStateFlow()
+
+    private val _simkl = MutableStateFlow<SimklPanelState>(TrackerPanelState.Hidden)
+    val simkl: StateFlow<SimklPanelState> = _simkl.asStateFlow()
+    private var simklRef: SimklRef? = null
+    private var simklJob: Job? = null
+
     private val _characters = MutableStateFlow<LoadState<List<AniListCharacter>>>(LoadState.Success(emptyList()))
     val characters: StateFlow<LoadState<List<AniListCharacter>>> = _characters.asStateFlow()
 
     private val _animeDirectors = MutableStateFlow<List<Person>>(emptyList())
     val animeDirectors: StateFlow<List<Person>> = _animeDirectors.asStateFlow()
 
-    private val _reviews = MutableStateFlow<ReviewsState>(ReviewsState.Hidden)
-    private var reviewsJob: Job? = null
-    val reviews: StateFlow<ReviewsState> = _reviews.asStateFlow()
-
     private val _uiState = MutableStateFlow<LoadState<MediaDetails>>(LoadState.Loading)
     val uiState: StateFlow<LoadState<MediaDetails>> = _uiState.asStateFlow()
+
+    private val _reviews = MutableStateFlow<ReviewsState>(ReviewsState.Hidden)
+    private var reviewsJob: Job? = null
+    val reviews: StateFlow<ReviewsState> = combine(_reviews, settingsRepository.preferences, _uiState) { state, preferences, _ ->
+        if (state !is ReviewsState.Ready) return@combine state
+        state.copy(ratings = state.ratings?.chosen(typedItem.type, preferences.animeRating))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsState.Hidden)
+
+    private val typedItem: MediaItem
+        get() = _uiState.value.dataOrNull?.item?.let { item.copy(type = it.type) } ?: item
 
     val libraryEntry: StateFlow<LibraryEntry?> = libraryRepository.observeEntry(item)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -199,6 +228,9 @@ class DetailsViewModel(
                     if (it !== loaded) _uiState.value = LoadState.Success(it)
                     loadAniList(it)
                     loadMyAnimeList(it)
+                    loadKitsu(it)
+                    simklRef = null
+                    loadSimkl(it)
                     loadCharacters(it)
                     loadReviews(it)
                     providerDetails = it
@@ -231,6 +263,8 @@ class DetailsViewModel(
             } catch (_: Exception) {
                 return@launch
             }
+            loadSimkl(enriched.details)
+            if (enriched.details.item.type != details.item.type) loadReviews(enriched.details)
             _tmdbMatch.value = enriched.match
             _extras.value = enriched.extras
             if (_uiState.value is LoadState.Success) _uiState.value = LoadState.Success(enriched.details)
@@ -302,14 +336,14 @@ class DetailsViewModel(
 
     fun resolvePlayback(target: MediaItem? = null, onResolved: (MediaItem, List<PlaybackSource>) -> Unit) {
         viewModelScope.launch {
-            val item = target ?: this@DetailsViewModel.item
+            val item = target ?: typedItem
             onResolved(item, aggregator.loadLinks(item))
         }
     }
 
     fun setLibraryStatus(status: LibraryStatus) {
         viewModelScope.launch {
-            libraryRepository.setStatus(item, status)
+            libraryRepository.setStatus(typedItem, status)
         }
     }
 
@@ -376,6 +410,46 @@ class DetailsViewModel(
                 onSuccess = { TrackerPanelState.Ready(it) },
                 onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.mal_error_unavailable)) },
             )
+        }
+    }
+
+    private fun loadKitsu(details: MediaDetails) {
+        val ids = details.externalIds
+        if (kitsuRepository.user.value == null || ids.aniList == null && ids.myAnimeList == null) {
+            _kitsu.value = TrackerPanelState.Hidden
+            return
+        }
+        viewModelScope.launch {
+            _kitsu.value = TrackerPanelState.Loading
+            _kitsu.value = runCatching {
+                kitsuRepository.media(aniSkipRepository.resolveMalId(ids.myAnimeList, ids.aniList), ids.aniList)
+            }.fold(
+                onSuccess = { media -> media?.let { TrackerPanelState.Ready(it) } ?: TrackerPanelState.Hidden },
+                onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.kitsu_error_unavailable)) },
+            )
+        }
+    }
+
+    private fun loadSimkl(details: MediaDetails) {
+        val ref = SimklRef.from(details.externalIds, details.item.type)
+        if (!simklRepository.enabled || simklRepository.user.value == null || ref == null) {
+            simklJob?.cancel()
+            simklRef = null
+            _simkl.value = TrackerPanelState.Hidden
+            return
+        }
+        if (ref == simklRef) return
+        simklRef = ref
+        simklJob?.cancel()
+        simklJob = viewModelScope.launch {
+            _simkl.value = TrackerPanelState.Loading
+            _simkl.value = try {
+                TrackerPanelState.Ready(simklRepository.media(ref))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackerPanelState.Error(UiText.from(e, Res.string.simkl_error_unavailable))
+            }
         }
     }
 
@@ -454,6 +528,50 @@ class DetailsViewModel(
         viewModelScope.launch {
             _myAnimeList.value = runCatching { myAnimeListRepository.delete(ready.media.id) }.fold(
                 onSuccess = { TrackerPanelState.Ready(ready.media.copy(entry = null)) },
+                onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.anilist_error_remove_failed)) },
+            )
+        }
+    }
+
+    fun saveKitsu(status: KitsuStatus? = null, progress: Int? = null, score: Double? = null) {
+        val ready = _kitsu.value as? TrackerPanelState.Ready<KitsuMedia> ?: return
+        _kitsu.value = ready.copy(saving = true)
+        viewModelScope.launch {
+            _kitsu.value = runCatching { kitsuRepository.save(ready.media, status, progress, score) }.fold(
+                onSuccess = { entry -> TrackerPanelState.Ready(ready.media.copy(entry = entry)) },
+                onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.anilist_error_save_failed)) },
+            )
+        }
+    }
+
+    fun removeFromKitsu() {
+        val ready = _kitsu.value as? TrackerPanelState.Ready<KitsuMedia> ?: return
+        _kitsu.value = ready.copy(saving = true)
+        viewModelScope.launch {
+            _kitsu.value = runCatching { kitsuRepository.delete(ready.media) }.fold(
+                onSuccess = { TrackerPanelState.Ready(ready.media.copy(entry = null)) },
+                onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.anilist_error_remove_failed)) },
+            )
+        }
+    }
+
+    fun saveSimkl(status: SimklStatus? = null, progress: Int? = null, score: Int? = null) {
+        val ready = _simkl.value as? TrackerPanelState.Ready<SimklMedia> ?: return
+        _simkl.value = ready.copy(saving = true)
+        simklJob = viewModelScope.launch {
+            _simkl.value = runCatching { simklRepository.save(ready.media, status, progress, score) }.fold(
+                onSuccess = { TrackerPanelState.Ready(it) },
+                onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.anilist_error_save_failed)) },
+            )
+        }
+    }
+
+    fun removeFromSimkl() {
+        val ready = _simkl.value as? TrackerPanelState.Ready<SimklMedia> ?: return
+        _simkl.value = ready.copy(saving = true)
+        simklJob = viewModelScope.launch {
+            _simkl.value = runCatching { simklRepository.delete(ready.media) }.fold(
+                onSuccess = { TrackerPanelState.Ready(it) },
                 onFailure = { TrackerPanelState.Error(UiText.from(it, Res.string.anilist_error_remove_failed)) },
             )
         }

@@ -142,6 +142,7 @@ enum class AppShortcut(
     SPEED_PANEL(ShortcutSection.PLAYER, Res.string.shortcut_speed_panel, listOf(KeyCombo(Key.V))),
     WATCH_PARTY_PANEL(ShortcutSection.PLAYER, Res.string.settings_watchparty, listOf(KeyCombo(Key.W))),
     RESIZE(ShortcutSection.PLAYER, Res.string.player_resize, listOf(KeyCombo(Key.R))),
+    SCREENSHOT(ShortcutSection.PLAYER, Res.string.player_screenshot, listOf(KeyCombo(Key.S, shift = true))),
     PLAYER_FULLSCREEN(ShortcutSection.PLAYER, Res.string.player_fullscreen, listOf(KeyCombo(Key.F))),
     COLLAPSE(ShortcutSection.PLAYER, Res.string.player_collapse, listOf(KeyCombo(Key.I))),
     ;

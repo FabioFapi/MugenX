@@ -15,6 +15,7 @@ import java.io.File
  *   build time, plus [installMacHandlers]). Runs from sources are not registered.
  *   An AppImage registers its own file: the launcher inside is in a folder that lasts as long as
  *   the app is open. APPIMAGE alone is not enough, since it is inherited from other AppImages.
+ *   It also adds itself to the applications menu ([LinuxMenuEntry]).
  * - **One instance**: the browser opens a link by starting the app with the link as argument, which
  *   [SingleInstance] hands to the app already running. Runs from sources are an instance of their
  *   own, next to the installed app, and get the links first ([sourcesInstance]). macOS never starts
@@ -59,6 +60,12 @@ internal object DesktopLinks {
         if (done) runCatching { marker.parentFile.mkdirs(); marker.writeText(exe) }
     }
 
+    fun registerMenuEntry() {
+        val launcher = appPath ?: return
+        val path = registeredPath(launcher, System.getenv("APPIMAGE"), System.getenv("APPDIR"))
+        if (path != launcher) LinuxMenuEntry.registerRunning(path, System.getenv("APPDIR"), dataDir())
+    }
+
     internal fun registeredPath(launcher: String, appImage: String?, mountDir: String?): String {
         val fromAppImage = !appImage.isNullOrBlank() && !mountDir.isNullOrBlank() && launcher.startsWith("$mountDir/")
         return if (fromAppImage) appImage else launcher
@@ -95,7 +102,7 @@ internal object DesktopLinks {
             |[Desktop Entry]
             |Type=Application
             |Name=MugenX
-            |Exec="$exe" %u
+            |Exec=${LinuxMenuEntry.execPath(exe)} %u
             |NoDisplay=true
             |MimeType=${SCHEMES.joinToString("") { "x-scheme-handler/$it;" }}
             |""".trimMargin(),

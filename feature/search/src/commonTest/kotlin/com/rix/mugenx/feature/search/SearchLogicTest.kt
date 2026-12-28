@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.search
 
+import com.rix.mugenx.core.data.SearchableProvider
 import com.rix.mugenx.core.data.ProviderSearchResult
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
@@ -170,5 +171,17 @@ class SearchLogicTest {
         assertFalse(empty.copy(peopleLoading = true).showEmpty)
         assertFalse(empty.copy(people = listOf(director)).showEmpty)
         assertTrue(empty.copy(people = listOf(director)).typing("x").people.isEmpty())
+    }
+
+    @Test
+    fun resultsOfASourceThatIsGoneAreRemoved() {
+        val both = listOf(SearchableProvider("a", "A"), SearchableProvider("b", "B"))
+        val state = SearchUiState(providers = listOf(ProviderResults("a", "A"), ProviderResults("b", "B")), seeAllProviderId = "b")
+            .withSources(both)
+        assertEquals(2, state.providers.size)
+
+        val left = state.withSources(both.take(1))
+        assertEquals(listOf("a"), left.providers.map { it.providerId })
+        assertEquals(null, left.seeAllProviderId)
     }
 }

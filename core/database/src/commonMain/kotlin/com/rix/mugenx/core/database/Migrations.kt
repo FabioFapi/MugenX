@@ -7,7 +7,8 @@ import androidx.sqlite.execSQL
 /**
  * Room migrations. 5 to 6 adds the table of recent search items, 6 to 7 adds the installed
  * version of each plugin, 7 to 8 adds the series, version and episode label of a playback
- * position, 8 to 9 adds the flag hiding a title from "Continue watching"; the rest of the database
+ * position, 8 to 9 adds the flag hiding a title from "Continue watching", 15 to 16 adds
+ * the adult mark of each plugin; the rest of the database
  * stays unchanged.
  */
 
@@ -112,5 +113,11 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
 val MIGRATION_14_15 = object : Migration(14, 15) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("DELETE FROM `tmdb_match` WHERE `manual` = 0")
+    }
+}
+
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `installed_plugin` ADD COLUMN `nsfw` INTEGER NOT NULL DEFAULT 0")
     }
 }

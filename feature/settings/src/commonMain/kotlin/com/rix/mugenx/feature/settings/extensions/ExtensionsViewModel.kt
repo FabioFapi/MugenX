@@ -3,6 +3,7 @@ package com.rix.mugenx.feature.settings.extensions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rix.mugenx.core.data.AddRepositoryResult
+import com.rix.mugenx.core.data.AdultContentRepository
 import com.rix.mugenx.core.data.CatalogEntry
 import com.rix.mugenx.core.data.ExtensionEntry
 import com.rix.mugenx.core.data.ExtensionRepository
@@ -54,6 +55,7 @@ class ExtensionsViewModel(
     private val pluginUpdater: PluginUpdater,
     private val settings: SettingsRepository,
     private val linkRequests: RepositoryLinkRequests,
+    adultContent: AdultContentRepository,
 ) : ViewModel() {
 
     val repositories: StateFlow<List<ExtensionRepositoryEntity>> = extensionRepository.observeRepositories()
@@ -64,6 +66,9 @@ class ExtensionsViewModel(
 
     val autoUpdate: StateFlow<Boolean> = settings.preferences.map { it.pluginAutoUpdate }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settings.preferences.value.pluginAutoUpdate)
+
+    val showAdultContent: StateFlow<Boolean> = adultContent.shown
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val pendingRepositoryLink: StateFlow<String?> = linkRequests.pending
 

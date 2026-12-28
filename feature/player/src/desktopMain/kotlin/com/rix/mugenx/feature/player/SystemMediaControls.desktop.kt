@@ -3,7 +3,7 @@ package com.rix.mugenx.feature.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.rix.mugenx.core.common.AppLog
-import com.rix.mugenx.core.data.linux.LinuxSessionBus
+import com.rix.mugenx.core.common.linux.LinuxSessionBus
 import com.rix.mugenx.core.player.AppPlayerViewModel
 import kotlinx.coroutines.delay
 

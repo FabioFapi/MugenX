@@ -35,7 +35,8 @@ import kotlin.math.abs
  * back to an older unfinished episode. Positions saved before the series was recorded are
  * grouped by the series part of their title ("Series · Episode 3"). Removing a card hides its
  * latest episode from the row; playing anything of that series saves a new, visible position
- * and brings the card back, while the watched state of the episodes is untouched.
+ * and brings the card back, while the watched state of the episodes is untouched. The row, the
+ * history and the stats leave out the sources hidden as 18+ content.
  */
 
 data class SeriesContext(
@@ -108,7 +109,10 @@ class PlaybackProgressRepository(
     private val dao: PlaybackProgressDao,
     private val activityDao: WatchActivityDao? = null,
     private val settings: SettingsRepository? = null,
+    private val adultContent: AdultContentRepository? = null,
 ) {
+    private val hiddenSources: Flow<HiddenSources> get() = adultContent?.hiddenSources ?: flowOf(HiddenSources())
+
     private val watchedRatio: Float
         get() = (settings?.preferences?.value?.watchedPercent ?: DEFAULT_WATCHED_PERCENT) / 100f
 
@@ -155,11 +159,15 @@ class PlaybackProgressRepository(
     }
 
     fun observeHistory(): Flow<List<HistoryEntry>> =
-        dao.observeHistory().map { entities -> entities.map { HistoryEntry(it.toEntry(), it.updatedAtEpochMillis) } }
+        combine(dao.observeHistory(), hiddenSources) { entities, hidden ->
+            entities.filterNot { it.providerId in hidden }.map { HistoryEntry(it.toEntry(), it.updatedAtEpochMillis) }
+        }
 
     fun observeStats(): Flow<WatchStats> {
         val activity = activityDao?.observeAll()?.onStart { seedActivityIfNeeded() } ?: flowOf(emptyList())
-        return combine(dao.observeAll(), activity, watchedRatios) { entities, activityRows, ratio -> statsOf(entities, activityRows, ratio) }
+        return combine(dao.observeAll(), activity, watchedRatios, hiddenSources) { entities, activityRows, ratio, hidden ->
+            statsOf(entities.filterNot { it.providerId in hidden }, activityRows.filterNot { it.providerId in hidden }, ratio)
+        }
     }
 
     private fun statsOf(entities: List<PlaybackProgressEntity>, activityRows: List<WatchActivityEntity>, ratio: Float): WatchStats {
@@ -224,8 +232,9 @@ class PlaybackProgressRepository(
     suspend fun clearHistory() = dao.hideAllFromHistory()
 
     fun observeContinueWatching(): Flow<List<ContinueWatchingEntry>> =
-        combine(dao.observeRecent(), watchedRatios) { entities, ratio ->
+        combine(dao.observeRecent(), watchedRatios, hiddenSources) { entities, ratio, hidden ->
             entities
+                .filterNot { it.providerId in hidden }
                 .distinctBy { Triple(it.providerId, it.seriesId ?: it.title.substringBefore(TITLE_SEPARATOR), it.version) }
                 .filterNot { it.hiddenFromContinueWatching || it.progress(ratio).isWatched }
                 .map { it.toEntry() }

@@ -3,6 +3,9 @@ package com.rix.mugenx.navigation
 import com.rix.mugenx.core.ui.shortcut.SectionShortcuts
 import com.rix.mugenx.core.ui.device.LocalIsTv
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import com.rix.mugenx.core.data.open.AppOpen
+import com.rix.mugenx.core.data.open.AppOpenRequests
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +29,7 @@ import org.koin.compose.koinInject
  * Library tab: saved titles, new episodes and downloads (the history is in Settings › Stats and
  * history). When the app is offline the first time the tab is shown, it opens on the downloads,
  * the only content that works without a connection; the chosen section is kept across tab switches
- * and configuration changes. Phones and narrow windows show LibraryScreen; TV and wide windows
+ * and configuration changes. The new-episodes widget opens it on the updates. Phones and narrow windows show LibraryScreen; TV and wide windows
  * (desktop, tablets) show DesktopLibraryScreen: one page with the sections, statuses and
  * categories in a column on the left.
  */
@@ -40,6 +43,8 @@ internal fun LibraryTab(
 ) {
     val online = rememberIsOnline()
     val isTv = LocalIsTv.current
+    val openRequests = koinInject<AppOpenRequests>()
+    val openRequest by openRequests.pending.collectAsStateWithLifecycle()
     if (isTv || windowSizeDp().width >= WideLayoutMinWidth) {
         val downloads by koinInject<DownloadRepository>().downloads.collectAsStateWithLifecycle()
         DesktopLibraryScreen(
@@ -48,6 +53,8 @@ internal fun LibraryTab(
             downloadsCount = downloads.size,
             downloads = { DownloadsScreen() },
             initialSection = if (online) DesktopLibrarySection.SAVED else DesktopLibrarySection.DOWNLOADS,
+            showUpdates = openRequest == AppOpen.NewEpisodes,
+            onUpdatesShown = { openRequests.consume(AppOpen.NewEpisodes) },
             modifier = modifier,
             onBrowseCatalog = onBrowseCatalog.takeIf { isTv },
         )
@@ -55,6 +62,11 @@ internal fun LibraryTab(
     }
     var section by rememberSaveable {
         mutableStateOf(if (online) LibrarySection.SAVED else LibrarySection.DOWNLOADS)
+    }
+    LaunchedEffect(openRequest) {
+        if (openRequest != AppOpen.NewEpisodes) return@LaunchedEffect
+        section = LibrarySection.UPDATES
+        openRequests.consume(AppOpen.NewEpisodes)
     }
     SectionShortcuts(LibrarySection.entries, section) { section = it }
     LibraryScreen(

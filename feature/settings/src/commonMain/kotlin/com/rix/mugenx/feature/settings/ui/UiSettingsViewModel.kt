@@ -1,6 +1,7 @@
 package com.rix.mugenx.feature.settings.ui
 
 import androidx.lifecycle.ViewModel
+import com.rix.mugenx.core.network.AnimeRatingOption
 import com.rix.mugenx.core.network.AppPreferences
 import com.rix.mugenx.core.network.ContentLayoutOption
 import com.rix.mugenx.core.network.DarkModeOption
@@ -25,9 +26,9 @@ class UiSettingsViewModel(
     fun setDarkMode(option: DarkModeOption) = settingsRepository.setDarkMode(option)
     fun setPureBlack(enabled: Boolean) = settingsRepository.setPureBlack(enabled)
     fun setExpressiveAvatars(enabled: Boolean) = settingsRepository.setExpressiveAvatars(enabled)
+    fun setAnimeRating(option: AnimeRatingOption) = settingsRepository.setAnimeRating(option)
     fun setContentLayout(option: ContentLayoutOption) = settingsRepository.setContentLayout(option)
     fun setConfirmExit(enabled: Boolean) = settingsRepository.setConfirmExit(enabled)
-    fun setCloseToTray(enabled: Boolean) = settingsRepository.setCloseToTray(enabled)
     fun setPosterSize(option: PosterSizeOption) = settingsRepository.setPosterSize(option)
     fun setPrimaryColor(option: PrimaryColorOption) {
         settingsRepository.setPrimaryColor(option)

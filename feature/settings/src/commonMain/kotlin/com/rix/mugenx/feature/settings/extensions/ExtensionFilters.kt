@@ -13,7 +13,8 @@ import com.rix.mugenx.core.database.InstalledPluginEntity
  *
  * An installed plugin belongs to a repository page when it was installed from that repository or
  * when the repository offers the same plugin (it is then shown as installed there too). A plugin
- * installed from a repository that was later removed only appears in "Installed plugins".
+ * installed from a repository that was later removed only appears in "Installed plugins". Without
+ * 18+ content the adult plugins are left out of both sections, before any filter.
  */
 
 enum class PluginStatusFilter { ALL, INSTALLED, NOT_INSTALLED, UPDATES }
@@ -85,6 +86,11 @@ fun buildPluginSections(
         .sortedBy { it.entry.displayName.lowercase() }
     return PluginSections(installed = items, available = available, offered = offered.size)
 }
+
+fun PluginSections.withoutAdult(): PluginSections = copy(
+    installed = installed.filterNot { it.plugin.nsfw || it.catalog?.entry?.nsfw == true },
+    available = available.filterNot { it.entry.nsfw },
+)
 
 fun PluginSections.filteredBy(filters: ExtensionFilters): PluginSections {
     val keepInstalled = filters.status != PluginStatusFilter.NOT_INSTALLED

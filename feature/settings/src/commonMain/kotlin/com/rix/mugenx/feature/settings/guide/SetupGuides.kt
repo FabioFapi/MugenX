@@ -1,6 +1,8 @@
 package com.rix.mugenx.feature.settings.guide
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddToDrive
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Dns
@@ -25,7 +27,7 @@ import org.jetbrains.compose.resources.stringResource
  * reduced to what a user needs to set things up).
  */
 
-private const val RepositoryUrl = "https://github.com/FabioFapi/MugenX"
+internal const val RepositoryUrl = "https://github.com/FabioFapi/MugenX"
 
 @Composable
 fun CloudSyncSetupGuide(onDismiss: () -> Unit) {
@@ -57,21 +59,40 @@ internal fun cloudSyncGuideSections(): List<GuideSection> {
         GuideSection(
             stringResource(Res.string.guide_sync_overview_title),
             Icons.Outlined.Cloud,
+            listOf(GuideBlock.Paragraph(stringResource(Res.string.guide_sync_overview_text))),
+        ),
+        GuideSection(
+            stringResource(Res.string.guide_sync_choice_title),
+            Icons.Outlined.Checklist,
+            listOf(GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_choice_points))),
+        ),
+        GuideSection(
+            "Google Drive",
+            Icons.Outlined.AddToDrive,
             listOf(
-                GuideBlock.Paragraph(stringResource(Res.string.guide_sync_overview_text)),
-                GuideBlock.Note(stringResource(Res.string.guide_sync_overview_devices)),
+                GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_drive_steps)),
+                GuideBlock.Note(stringResource(Res.string.guide_sync_drive_note)),
             ),
         ),
         GuideSection(
-            stringResource(Res.string.guide_sync_project_title),
+            "WebDAV",
+            Icons.Outlined.Dns,
+            listOf(
+                GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_webdav_steps)),
+                GuideBlock.Note(stringResource(Res.string.guide_sync_webdav_note)),
+            ),
+        ),
+        GuideSection(
+            "Supabase · " + stringResource(Res.string.guide_sync_project_title),
             Icons.Outlined.RocketLaunch,
             listOf(
+                GuideBlock.Paragraph(stringResource(Res.string.guide_sync_overview_devices)),
                 GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_project_steps)),
                 GuideBlock.Link(stringResource(Res.string.guide_sync_open_supabase), "https://supabase.com/dashboard"),
             ),
         ),
         GuideSection(
-            stringResource(Res.string.guide_sync_table_title),
+            "Supabase · " + stringResource(Res.string.guide_sync_table_title),
             Icons.Outlined.TableChart,
             listOf(
                 GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_table_steps)),
@@ -80,7 +101,7 @@ internal fun cloudSyncGuideSections(): List<GuideSection> {
             ),
         ),
         GuideSection(
-            stringResource(Res.string.guide_sync_auth_title),
+            "Supabase · " + stringResource(Res.string.guide_sync_auth_title),
             Icons.Outlined.Lock,
             listOf(
                 GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_auth_steps)),
@@ -88,7 +109,7 @@ internal fun cloudSyncGuideSections(): List<GuideSection> {
             ),
         ),
         GuideSection(
-            stringResource(Res.string.guide_sync_keys_title),
+            "Supabase · " + stringResource(Res.string.guide_sync_keys_title),
             Icons.Outlined.VpnKey,
             listOf(
                 GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_keys_steps)),
@@ -96,7 +117,7 @@ internal fun cloudSyncGuideSections(): List<GuideSection> {
             ),
         ),
         GuideSection(
-            stringResource(Res.string.guide_sync_connect_title),
+            "Supabase · " + stringResource(Res.string.guide_sync_connect_title),
             Icons.AutoMirrored.Outlined.Login,
             listOf(
                 GuideBlock.Steps(stringArrayResource(Res.array.guide_sync_connect_steps)),

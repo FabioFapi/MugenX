@@ -7,11 +7,13 @@ import com.rix.mugenx.core.database.WatchlistEntity
 import com.rix.mugenx.core.model.MediaItem
 import com.rix.mugenx.core.model.MediaType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
  * Local library: titles saved by the user with a watch status (plan to watch, watching,
- * on hold, completed, dropped), persisted in the watchlist table.
+ * on hold, completed, dropped), persisted in the watchlist table. The list leaves out the
+ * sources hidden as 18+ content.
  */
 
 enum class LibraryStatus { PLAN_TO_WATCH, WATCHING, ON_HOLD, COMPLETED, DROPPED }
@@ -20,10 +22,12 @@ data class LibraryEntry(val item: MediaItem, val status: LibraryStatus, val adde
 
 class LibraryRepository(
     private val watchlistDao: WatchlistDao,
+    private val adultContent: AdultContentRepository,
 ) {
-    fun observeWatchlist(): Flow<List<LibraryEntry>> = watchlistDao.observeAll().map { entities ->
-        entities.map { it.toLibraryEntry() }
-    }
+    fun observeWatchlist(): Flow<List<LibraryEntry>> =
+        combine(watchlistDao.observeAll(), adultContent.hiddenSources) { entities, hidden ->
+            entities.filterNot { it.providerId in hidden }.map { it.toLibraryEntry() }
+        }
 
     fun observeEntry(item: MediaItem): Flow<LibraryEntry?> =
         watchlistDao.observeOne(item.sourceProviderId, item.id).map { it?.toLibraryEntry() }

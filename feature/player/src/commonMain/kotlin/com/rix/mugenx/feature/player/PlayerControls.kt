@@ -93,6 +93,7 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -172,7 +173,8 @@ import kotlin.math.roundToInt
  * brightness and on the right volume, each with its own edge bar. The controls show title and
  * episode, previous/next, a buffering spinner, a seek bar with AniSkip segments and remaining time,
  * a quick +85 s skip, "Skip opening/ending" and a "Next episode" prompt near the end. Sources and
- * quality, subtitles and audio, speed and episodes open in side panels. The screen lock blocks
+ * quality, subtitles and audio, speed and episodes open in side panels; a button, not on TV, saves
+ * the frame on screen as a picture. The screen lock blocks
  * every control, gesture and Back until unlocked. Everything follows Material 3 Expressive:
  * shape-morphing icon buttons in several sizes, a play/pause toggle that changes shape with its
  * state, the contained loading indicator while buffering and emphasized typography. Motion uses
@@ -221,6 +223,7 @@ class PlayerActions(
     val onSleepMinutes: (Int) -> Unit = {},
     val onSleepEndOfEpisode: () -> Unit = {},
     val onCancelSleep: () -> Unit = {},
+    val onScreenshot: () -> Unit = {},
     val roomButton: @Composable (onOpen: () -> Unit) -> Unit = {},
     val roomPanelTitle: @Composable () -> String = { "" },
     val roomPanel: @Composable () -> Unit = {},
@@ -449,6 +452,7 @@ fun PlayerControls(
             AppShortcut.SUBTITLES_LATER -> shiftSubtitles(SUBTITLE_KEY_STEP_MS)
             AppShortcut.NEXT_AUDIO -> nextAudio()
             AppShortcut.RESIZE -> nextResizeMode()
+            AppShortcut.SCREENSHOT -> actions.onScreenshot()
             AppShortcut.PLAYER_FULLSCREEN -> fullscreen?.toggle() ?: return false
             AppShortcut.COLLAPSE -> actions.onCollapse()
             else -> return togglePanel(shortcut)
@@ -846,6 +850,10 @@ fun PlayerControls(
                             onTracks = { panel = PanelType.TRACKS },
                             onSpeed = { panel = PanelType.SPEED },
                             onResize = ::nextResizeMode,
+                            onScreenshot = {
+                                actions.onScreenshot()
+                                touch()
+                            },
                             onInteraction = ::touch,
                             fullscreen = fullscreen,
                             volume = if (isDesktop) {
@@ -1220,6 +1228,7 @@ private fun BottomBar(
     onTracks: () -> Unit,
     onSpeed: () -> Unit,
     onResize: () -> Unit,
+    onScreenshot: () -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
     fullscreen: WindowFullscreen? = null,
@@ -1247,6 +1256,7 @@ private fun BottomBar(
                     BarIconButton(Icons.Filled.Subtitles, stringResource(Res.string.player_subtitles_audio), onTracks)
                     BarIconButton(Icons.Filled.VideoSettings, stringResource(Res.string.player_source), onSources)
                     BarIconButton(Icons.Filled.AspectRatio, stringResource(Res.string.player_resize), onResize)
+                    if (!LocalIsTv.current) BarIconButton(Icons.Filled.PhotoCamera, stringResource(Res.string.player_screenshot), onScreenshot)
                 }
             }
             volume?.let { VolumeControl(it, modifier = Modifier.padding(start = 8.dp)) }

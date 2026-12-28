@@ -13,6 +13,7 @@ include libmpv.
 
 - [Controls and gestures](#controls-and-gestures)
 - [Sources, quality, audio and subtitles](#sources-quality-audio-and-subtitles)
+- [Screenshots](#screenshots)
 - [Episodes and auto-play](#episodes-and-auto-play)
 - [Skip intro, ending and recap](#skip-intro-ending-and-recap)
 - [Volume](#volume)
@@ -45,7 +46,20 @@ arrows to seek, Esc to go back). On desktop *Settings › Keyboard shortcuts* (o
 - **Subtitles and audio**: choose the audio track and the subtitles from the source, or
   **Load from file…**. **Subtitle delay** shifts them (positive = subtitles appear later).
 - **Resize**: fit, fill or zoom. **Speed**: slower or faster, with a default in the settings.
+- **Screenshot**: see [Screenshots](#screenshots).
 - **Sleep timer**: pause after some minutes or at the end of the episode.
+
+## Screenshots
+
+The camera button saves the frame on screen as a PNG, at the size of the video, with the subtitles
+and without the controls. The file name has the title, the episode and the position.
+
+- **Android phones and tablets**: in the gallery, folder `Pictures/MugenX`. Android 9 and earlier ask
+  for the storage permission the first time.
+- **Desktop**: in the `MugenX` folder of your pictures folder, also with **Shift+S**.
+
+Android TV does not have the button. Protected videos and videos playing on a Cast device cannot be
+captured.
 
 ## Episodes and auto-play
 
@@ -85,6 +99,17 @@ The volume goes past 100%, up to a boost of the player's own audio.
 - **Mini player**: the video keeps playing while you browse other tabs; expand it again from the
   mini player.
 - **Full screen** with the button or the keyboard.
+- **Picture-in-picture**: going to another workspace while a video plays keeps it in a small window
+  above the others. Drag it to move it, drag its edges to resize it.
+
+**Linux and Wayland**
+
+In a Wayland session the app uses native Wayland windows, except on GNOME: there a Wayland app cannot
+know its workspace nor stay above the other windows, so it runs on XWayland. To choose yourself,
+start the app with `MUGENX_WAYLAND=1` (always Wayland) or `MUGENX_WAYLAND=0` (always XWayland). On
+Plasma and Hyprland the app asks the desktop to put picture-in-picture in the corner, above the
+other windows and on every workspace; the other Wayland desktops (Sway, niri...) have no way to do
+it, so picture-in-picture does not open there.
 
 ## Settings
 

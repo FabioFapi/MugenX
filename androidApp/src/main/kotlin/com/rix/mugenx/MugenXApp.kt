@@ -10,12 +10,16 @@ import com.rix.mugenx.core.data.PluginUpdateScheduler
 import com.rix.mugenx.core.ui.image.IMAGE_CACHE_DIR
 import com.rix.mugenx.core.ui.image.newAppImageLoader
 import com.rix.mugenx.core.data.TitleUpdateScheduler
+import com.rix.mugenx.core.sync.GoogleDriveConfig
 import com.rix.mugenx.core.sync.SyncConfig
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListConfig
+import com.rix.mugenx.core.data.simkl.SimklConfig
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.sync.SyncManager
 import com.rix.mugenx.core.data.update.UpdateConfig
 import com.rix.mugenx.core.watchparty.WatchPartyConfig
+import com.rix.mugenx.feature.widgets.WidgetUpdates
+import com.rix.mugenx.feature.widgets.widgetsFeatureModule
 import java.io.File
 import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
@@ -31,7 +35,7 @@ import org.koin.core.logger.Level
  * context) and gives Coil an ImageLoader backed by the app's OkHttp client, so images use the
  * same DNS settings as every other request. The in-app update configuration comes from BuildConfig
  * (UPDATE_URL, version, debug flag). Also starts the automatic plugin update and new-episode check
- * schedules.
+ * schedules, and what keeps the home screen widgets up to date.
  */
 
 class MugenXApp : Application(), SingletonImageLoader.Factory {
@@ -62,15 +66,21 @@ class MugenXApp : Application(), SingletonImageLoader.Factory {
                 appModules(
                     updateConfig,
                     WatchPartyConfig(BuildConfig.ROOMS_URL),
-                    SyncConfig(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY),
+                    SyncConfig(
+                        BuildConfig.SUPABASE_URL,
+                        BuildConfig.SUPABASE_KEY,
+                        GoogleDriveConfig(BuildConfig.GOOGLE_CLIENT_ID, BuildConfig.GOOGLE_CLIENT_SECRET),
+                    ),
                     TmdbConfig(BuildConfig.TMDB_API_KEY),
                     MyAnimeListConfig(BuildConfig.MAL_CLIENT_ID),
-                ),
+                    SimklConfig(BuildConfig.SIMKL_CLIENT_ID, BuildConfig.VERSION_NAME),
+                ) + widgetsFeatureModule,
             )
         }
         get<PluginUpdateScheduler>().start()
         get<TitleUpdateScheduler>().start()
         get<WatchedDownloadCleaner>().start()
         get<SyncManager>().start()
+        get<WidgetUpdates>().start()
     }
 }

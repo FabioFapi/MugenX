@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rix.mugenx.core.data.anilist.AniListCharacter
 import com.rix.mugenx.core.data.anilist.AniListStatus
+import com.rix.mugenx.core.data.kitsu.KitsuStatus
+import com.rix.mugenx.core.data.simkl.SimklStatus
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListStatus
 import com.rix.mugenx.core.data.metadata.TitleExtras
 import com.rix.mugenx.core.data.anilist.AniListCharacterRole
@@ -36,14 +38,16 @@ import com.rix.mugenx.core.ui.state.SkeletonLayout
 import com.rix.mugenx.core.ui.state.dataOrNull
 import com.rix.mugenx.core.ui.text.asString
 import com.rix.mugenx.feature.details.AniListPanelState
+import com.rix.mugenx.feature.details.KitsuPanelState
+import com.rix.mugenx.feature.details.SimklPanelState
 import com.rix.mugenx.feature.details.MyAnimeListPanelState
 import com.rix.mugenx.feature.details.ReviewsState
 import com.rix.mugenx.feature.details.TrackerPanelState
 
 /**
  * Details body: playback messages, expandable synopsis and genres; then what others think and
- * what the user tracks — the rating (mean of AniList and MyAnimeList) and the "Your lists" card
- * with the AniList and MyAnimeList entries — and finally who directed it and the characters row,
+ * what the user tracks — the rating and the "Your lists" card
+ * with the AniList, MyAnimeList, Kitsu and Simkl entries — and finally who directed it and the characters row,
  * whose people open their own page. Reviews follow in
  * their own list item (ReviewsSection).
  */
@@ -58,8 +62,14 @@ internal fun DetailsInfo(
     onRemoveFromAniList: () -> Unit,
     modifier: Modifier = Modifier,
     myAnimeListState: MyAnimeListPanelState = TrackerPanelState.Hidden,
+    kitsuState: KitsuPanelState = TrackerPanelState.Hidden,
+    simklState: SimklPanelState = TrackerPanelState.Hidden,
     onSaveMyAnimeList: (status: MyAnimeListStatus?, progress: Int?, score: Int?) -> Unit = { _, _, _ -> },
+    onSaveKitsu: (status: KitsuStatus?, progress: Int?, score: Double?) -> Unit = { _, _, _ -> },
+    onSaveSimkl: (status: SimklStatus?, progress: Int?, score: Int?) -> Unit = { _, _, _ -> },
     onRemoveFromMyAnimeList: () -> Unit = {},
+    onRemoveFromKitsu: () -> Unit = {},
+    onRemoveFromSimkl: () -> Unit = {},
     reviews: ReviewsState = ReviewsState.Hidden,
     onOpenUrl: (String) -> Unit = {},
     extras: TitleExtras? = null,
@@ -114,10 +124,17 @@ internal fun DetailsInfo(
         TrackingPanel(
             aniList = aniListState,
             myAnimeList = myAnimeListState,
+            kitsu = kitsuState,
+            simkl = simklState,
             onSaveAniList = onSaveAniList,
             onRemoveFromAniList = onRemoveFromAniList,
             onSaveMyAnimeList = onSaveMyAnimeList,
+            onSaveKitsu = onSaveKitsu,
+            onSaveSimkl = onSaveSimkl,
             onRemoveFromMyAnimeList = onRemoveFromMyAnimeList,
+            onRemoveFromKitsu = onRemoveFromKitsu,
+            onRemoveFromSimkl = onRemoveFromSimkl,
+            onOpenUrl = onOpenUrl,
             modifier = horizontal.padding(top = 16.dp),
         )
         if (directors.isNotEmpty()) {

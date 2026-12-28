@@ -1,5 +1,6 @@
 package com.rix.mugenx.feature.settings.general
 
+import com.rix.mugenx.core.ui.device.LocalIsDesktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,8 +18,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * General settings: app language, search options (suggestions, recent items, results view), the
- * library (periodic check for new episodes) and incognito mode. The header action puts them back
+ * General settings: app language, staying open in the background (computers), search options (suggestions, recent items, results view), the
+ * library (periodic check for new episodes), incognito mode and 18+ content. The header action puts them back
  * to their defaults (the language stays).
  */
 
@@ -41,6 +42,7 @@ fun GeneralSettingsScreen(
     viewModel: GeneralSettingsViewModel = koinViewModel(),
 ) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val showAdultContent by viewModel.showAdultContent.collectAsStateWithLifecycle()
 
     SettingsSubScreen(
         title = stringResource(Res.string.settings_general),
@@ -56,6 +58,14 @@ fun GeneralSettingsScreen(
                 optionLabel = { it.label() },
                 onSelect = viewModel::setAppLocale,
             )
+            if (LocalIsDesktop.current) {
+                SettingsSwitchItem(
+                    title = stringResource(Res.string.settings_close_to_tray),
+                    subtitle = stringResource(Res.string.settings_close_to_tray_summary),
+                    checked = preferences.closeToTray,
+                    onCheckedChange = viewModel::setCloseToTray,
+                )
+            }
         }
 
         SettingsGroup(title = stringResource(Res.string.settings_search)) {
@@ -104,6 +114,12 @@ fun GeneralSettingsScreen(
                 ),
                 checked = preferences.incognito,
                 onCheckedChange = viewModel::setIncognito,
+            )
+            SettingsSwitchItem(
+                title = stringResource(Res.string.settings_adult_content),
+                subtitle = stringResource(Res.string.settings_adult_content_summary),
+                checked = showAdultContent,
+                onCheckedChange = viewModel::setShowAdultContent,
             )
         }
     }

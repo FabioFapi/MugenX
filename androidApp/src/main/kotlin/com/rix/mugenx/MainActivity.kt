@@ -1,5 +1,7 @@
 package com.rix.mugenx
 
+import com.rix.mugenx.core.data.open.AppOpenRequests
+import com.rix.mugenx.core.data.share.SharedTitleRequests
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
@@ -33,8 +35,9 @@ import org.koin.android.ext.android.inject
  * Single activity of the Android app. Enables edge-to-edge and shows the shared
  * MugenXRoot (theme, navigation, player); binds to the PlaybackService, enters Picture-in-Picture when leaving the app during full-screen
  * playback, pauses on leaving the app when background playback is off, completes the AniList and MyAnimeList login redirects and hands mugenx://repo links over to the
- * Extensions screen. Shows the splash screen while starting and checks silently for an in-app
- * update, shown in the settings.
+ * Extensions screen, and what the widgets ask to open. Shows the splash screen while starting and checks silently for an in-app
+ * update, shown in the settings. Its theme is an AppCompat one because the Cast dialogs take their
+ * colors from it and crash without them.
  */
 
 class MainActivity : FragmentActivity() {
@@ -44,6 +47,8 @@ class MainActivity : FragmentActivity() {
     private val myAnimeList: MyAnimeListRepository by inject()
     private val updateManager: UpdateManager by inject()
     private val repositoryLinks: RepositoryLinkRequests by inject()
+    private val sharedTitles: SharedTitleRequests by inject()
+    private val openRequests: AppOpenRequests by inject()
     private val tvLinks: TvLinkRequests by inject()
     private var mediaController: ListenableFuture<MediaController>? = null
 
@@ -71,7 +76,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handleAppLink(intent: Intent?) {
         val link = intent?.data?.toString()
-        if (!repositoryLinks.handle(link) && !tvLinks.handle(link)) return
+        if (!repositoryLinks.handle(link) && !tvLinks.handle(link) && !sharedTitles.handle(link) && !openRequests.handle(link)) return
         setIntent(Intent(intent).setData(null))
     }
 

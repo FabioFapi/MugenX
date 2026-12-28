@@ -13,6 +13,7 @@ enum class BackgroundJob(val uniqueName: String) {
     PLUGIN_UPDATE("plugin_auto_update"),
     TITLE_UPDATE("title_update_check"),
     AUTO_BACKUP("auto_backup"),
+    UPCOMING_RELEASES("upcoming_releases"),
 }
 
 data class JobConstraints(val requiresNetwork: Boolean = false, val requiresBatteryNotLow: Boolean = false)
@@ -38,11 +39,13 @@ interface AppNotifier {
 class BackgroundJobRunner(
     private val pluginUpdates: PluginAutoUpdateJob,
     private val titleUpdates: TitleUpdateJob,
+    private val upcomingReleases: UpcomingReleasesRepository,
     private val autoBackup: () -> com.rix.mugenx.core.data.backup.AutoBackupManager,
 ) {
     suspend fun run(job: BackgroundJob): Boolean = when (job) {
         BackgroundJob.PLUGIN_UPDATE -> pluginUpdates.run().let { true }
         BackgroundJob.TITLE_UPDATE -> titleUpdates.run().let { true }
+        BackgroundJob.UPCOMING_RELEASES -> upcomingReleases.refresh().let { true }
         BackgroundJob.AUTO_BACKUP -> autoBackup().performBackup().isSuccess
     }
 }

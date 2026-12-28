@@ -2,6 +2,7 @@ package com.rix.mugenx
 
 import com.rix.mugenx.core.data.dataModule
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListConfig
+import com.rix.mugenx.core.data.simkl.SimklConfig
 import com.rix.mugenx.core.data.tmdb.TmdbConfig
 import com.rix.mugenx.core.data.update.UpdateConfig
 import com.rix.mugenx.core.network.networkModule
@@ -29,7 +30,7 @@ import org.koin.dsl.module
  * [UpdateConfig] of its build, the rooms Worker address ([WatchPartyConfig]) and the Supabase
  * project of the build ([SyncConfig], empty when not configured) and the TMDB key for metadata,
  * ratings and reviews ([TmdbConfig], empty shows the providers' own data) and the MyAnimeList client id
- * ([MyAnimeListConfig], empty hides MyAnimeList).
+ * ([MyAnimeListConfig], empty hides MyAnimeList) and the Simkl one ([SimklConfig]).
  */
 fun appModules(
     updateConfig: UpdateConfig,
@@ -37,6 +38,7 @@ fun appModules(
     syncConfig: SyncConfig = SyncConfig(),
     tmdbConfig: TmdbConfig = TmdbConfig(),
     myAnimeListConfig: MyAnimeListConfig = MyAnimeListConfig(),
+    simklConfig: SimklConfig = SimklConfig(),
 ): List<Module> = listOf(
     networkModule,
     dataModule,
@@ -59,5 +61,6 @@ fun appModules(
         single { syncConfig }
         single { tmdbConfig }
         single { myAnimeListConfig }
+        single { simklConfig }
     },
 )

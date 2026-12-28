@@ -106,7 +106,9 @@ private fun LibraryStatus.color(): Color = when (this) {
 internal enum class LibrarySource(private val labelRes: StringResource?, private val brand: String = "") {
     LOCAL(Res.string.library_source_local),
     ANILIST(null, "AniList"),
-    MYANIMELIST(null, "MyAnimeList");
+    MYANIMELIST(null, "MyAnimeList"),
+    KITSU(null, "Kitsu"),
+    SIMKL(null, "Simkl");
 
     @Composable
     fun label(): String = labelRes?.let { stringResource(it) } ?: brand
@@ -160,6 +162,8 @@ private fun SavedTitles(
     val assignments by viewModel.assignments.collectAsStateWithLifecycle()
     val aniListUser by viewModel.aniListUser.collectAsStateWithLifecycle()
     val myAnimeListUser by viewModel.myAnimeListUser.collectAsStateWithLifecycle()
+    val kitsuUser by viewModel.kitsuUser.collectAsStateWithLifecycle()
+    val simklUser by viewModel.simklUser.collectAsStateWithLifecycle()
     var status by rememberSaveable { mutableStateOf<LibraryStatus?>(null) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedSource by rememberSaveable { mutableStateOf(LibrarySource.LOCAL) }
@@ -171,6 +175,8 @@ private fun SavedTitles(
         LibrarySource.LOCAL,
         LibrarySource.ANILIST.takeIf { aniListUser != null },
         LibrarySource.MYANIMELIST.takeIf { myAnimeListUser != null },
+        LibrarySource.KITSU.takeIf { kitsuUser != null },
+        LibrarySource.SIMKL.takeIf { simklUser != null },
     )
     val filters = LibraryFilters(
         sort = preferences.librarySort,
@@ -197,6 +203,8 @@ private fun SavedTitles(
     when (filters.source) {
         LibrarySource.ANILIST -> AniListLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle, header = trackerHeader)
         LibrarySource.MYANIMELIST -> MyAnimeListLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle, header = trackerHeader)
+        LibrarySource.KITSU -> KitsuLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle, header = trackerHeader)
+        LibrarySource.SIMKL -> SimklLibrary(viewModel = viewModel, onSearchTitle = onSearchTitle, header = trackerHeader)
         LibrarySource.LOCAL -> SkeletonLayout(
             state = state,
             placeholder = { placeholderLibrary },

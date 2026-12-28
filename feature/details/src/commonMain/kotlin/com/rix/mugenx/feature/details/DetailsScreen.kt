@@ -1,5 +1,7 @@
 package com.rix.mugenx.feature.details
 
+import com.rix.mugenx.core.data.share.TitleLink
+import com.rix.mugenx.core.model.ExternalIds
 import com.rix.mugenx.core.model.Person
 import com.rix.mugenx.core.ui.shortcut.ShortcutHandler
 import com.rix.mugenx.core.ui.shortcut.AppShortcut
@@ -69,6 +71,8 @@ import com.rix.mugenx.core.data.anilist.AniListCharacter
 import com.rix.mugenx.core.data.anilist.AniListCharacterRole
 import com.rix.mugenx.core.data.anilist.AniListStaff
 import com.rix.mugenx.core.data.anilist.AniListStatus
+import com.rix.mugenx.core.data.kitsu.KitsuStatus
+import com.rix.mugenx.core.data.simkl.SimklStatus
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListStatus
 import com.rix.mugenx.core.model.Episode
 import com.rix.mugenx.core.model.MediaDetails
@@ -161,6 +165,8 @@ fun DetailsScreen(
     val libraryEntry by viewModel.libraryEntry.collectAsStateWithLifecycle()
     val aniListState by viewModel.aniList.collectAsStateWithLifecycle()
     val myAnimeListState by viewModel.myAnimeList.collectAsStateWithLifecycle()
+    val kitsuState by viewModel.kitsu.collectAsStateWithLifecycle()
+    val simklState by viewModel.simkl.collectAsStateWithLifecycle()
     val characters by viewModel.characters.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -250,8 +256,14 @@ fun DetailsScreen(
         reviews = reviews,
         onOpenUrl = external::openUri,
         myAnimeListState = myAnimeListState,
+        kitsuState = kitsuState,
+        simklState = simklState,
         onSaveMyAnimeList = viewModel::saveMyAnimeList,
+        onSaveKitsu = viewModel::saveKitsu,
+        onSaveSimkl = viewModel::saveSimkl,
         onRemoveFromMyAnimeList = viewModel::removeFromMyAnimeList,
+        onRemoveFromKitsu = viewModel::removeFromKitsu,
+        onRemoveFromSimkl = viewModel::removeFromSimkl,
         extras = extras,
         directors = animeDirectors.ifEmpty { extras?.directors.orEmpty() },
         onOpenPerson = onOpenPerson,
@@ -322,8 +334,14 @@ fun DetailsScreenContent(
     reviews: ReviewsState = ReviewsState.Hidden,
     onOpenUrl: (String) -> Unit = {},
     myAnimeListState: MyAnimeListPanelState = TrackerPanelState.Hidden,
+    kitsuState: KitsuPanelState = TrackerPanelState.Hidden,
+    simklState: SimklPanelState = TrackerPanelState.Hidden,
     onSaveMyAnimeList: (status: MyAnimeListStatus?, progress: Int?, score: Int?) -> Unit = { _, _, _ -> },
+    onSaveKitsu: (status: KitsuStatus?, progress: Int?, score: Double?) -> Unit = { _, _, _ -> },
+    onSaveSimkl: (status: SimklStatus?, progress: Int?, score: Int?) -> Unit = { _, _, _ -> },
     onRemoveFromMyAnimeList: () -> Unit = {},
+    onRemoveFromKitsu: () -> Unit = {},
+    onRemoveFromSimkl: () -> Unit = {},
     extras: TitleExtras? = null,
     directors: List<Person> = emptyList(),
     onOpenPerson: (Person) -> Unit = {},
@@ -571,8 +589,14 @@ fun DetailsScreenContent(
                             onSaveAniList = onSaveAniList,
                             onRemoveFromAniList = onRemoveFromAniList,
                             myAnimeListState = myAnimeListState,
+                            kitsuState = kitsuState,
+                            simklState = simklState,
                             onSaveMyAnimeList = onSaveMyAnimeList,
+                            onSaveKitsu = onSaveKitsu,
+                            onSaveSimkl = onSaveSimkl,
                             onRemoveFromMyAnimeList = onRemoveFromMyAnimeList,
+                            onRemoveFromKitsu = onRemoveFromKitsu,
+                            onRemoveFromSimkl = onRemoveFromSimkl,
                             reviews = reviewsShown,
                             onOpenUrl = onOpenUrl,
                             extras = extras,
@@ -643,8 +667,14 @@ fun DetailsScreenContent(
                                     onSaveAniList = onSaveAniList,
                                     onRemoveFromAniList = onRemoveFromAniList,
                                     myAnimeListState = myAnimeListState,
+                                    kitsuState = kitsuState,
+                                    simklState = simklState,
                                     onSaveMyAnimeList = onSaveMyAnimeList,
+                                    onSaveKitsu = onSaveKitsu,
+                                    onSaveSimkl = onSaveSimkl,
                                     onRemoveFromMyAnimeList = onRemoveFromMyAnimeList,
+                                    onRemoveFromKitsu = onRemoveFromKitsu,
+                                    onRemoveFromSimkl = onRemoveFromSimkl,
                                     reviews = reviewsShown,
                                     onOpenUrl = onOpenUrl,
                                     extras = extras,
@@ -733,8 +763,14 @@ fun DetailsScreenContent(
                                 onSaveAniList = onSaveAniList,
                                 onRemoveFromAniList = onRemoveFromAniList,
                                 myAnimeListState = myAnimeListState,
+                                kitsuState = kitsuState,
+                                simklState = simklState,
                                 onSaveMyAnimeList = onSaveMyAnimeList,
+                                onSaveKitsu = onSaveKitsu,
+                                onSaveSimkl = onSaveSimkl,
                                 onRemoveFromMyAnimeList = onRemoveFromMyAnimeList,
+                                onRemoveFromKitsu = onRemoveFromKitsu,
+                                onRemoveFromSimkl = onRemoveFromSimkl,
                                 reviews = reviewsShown,
                                 onOpenUrl = onOpenUrl,
                                 extras = extras,
@@ -846,15 +882,9 @@ fun DetailsScreenContent(
 }
 
 private fun shareText(item: MediaItem, details: MediaDetails?): String {
-    val ids = details?.externalIds
-    val link = when {
-        ids?.aniList != null -> "https://anilist.co/anime/${ids.aniList}"
-        ids?.myAnimeList != null -> "https://myanimelist.net/anime/${ids.myAnimeList}"
-        ids?.imdb != null -> "https://www.imdb.com/title/${ids.imdb}"
-        else -> null
-    }
-    val title = item.year?.let { "${item.title} ($it)" } ?: item.title
-    return listOfNotNull(title, link).joinToString("\n")
+    val shown = details?.item ?: item
+    val title = shown.year?.let { "${shown.title} ($it)" } ?: shown.title
+    return title + "\n" + TitleLink.of(shown, details?.externalIds ?: ExternalIds(), otherName = item.title)
 }
 
 private val PreviewItem = MediaItem(

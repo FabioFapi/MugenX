@@ -17,9 +17,9 @@ in *Settings › About › Legal notes*.
 | --- | --- | --- |
 | **Extensions** | Add repositories, install provider plugins, keep them updated, turn sources on or off and set their options | [docs/EXTENSIONS.md](docs/EXTENSIONS.md) |
 | **Player** | Gestures, sources and quality, subtitles, skip intro, auto-play, PiP and Cast, mini player | [docs/PLAYER.md](docs/PLAYER.md) |
-| **Library** | Saved titles and categories, new-episode updates, downloads, history and stats (in Settings), AniList and MyAnimeList, backups | [docs/LIBRARY.md](docs/LIBRARY.md) |
+| **Library** | Saved titles and categories, new-episode updates, downloads, history and stats (in Settings), AniList, MyAnimeList, Kitsu and Simkl, backups | [docs/LIBRARY.md](docs/LIBRARY.md) |
 | **Watch together** | Rooms to watch in sync with friends, through a free Cloudflare Worker you host | [docs/WATCH_TOGETHER.md](docs/WATCH_TOGETHER.md) |
-| **Cloud sync** | Library, progress, settings and plugins in sync across devices, through your own Supabase project | [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) |
+| **Cloud sync** | Library, progress, settings and plugins in sync across devices, through your own Google Drive, WebDAV server or Supabase project | [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) |
 
 Also included:
 
@@ -30,6 +30,7 @@ Also included:
   (Android) and filters by source and content type. It also finds people: directors, actors, voice
   actors and writers, with the titles they worked on ([guide](docs/EXTENSIONS.md#search-by-person)).
 - **Release calendar** with the week's episodes, airing times and countdowns.
+- **Home screen widgets** on Android: Continue watching, New episodes and Release calendar.
 - **Title details**: plot, cast, score, recommendations, seasons and episodes with watched state,
   dubbed/original versions, and *Migrate to another provider* when a source stops working.
 - **Personalization**: dynamic color, theme color, dark mode and pure black (OLED), grid or rows,
@@ -46,7 +47,7 @@ Also included:
 
 There are no MugenX accounts and no shared servers. Library, progress and settings live on the
 device. The two online features, *Watch together* and *Cloud sync*, run on services **you** create
-on free plans (Cloudflare and Supabase), and both are optional.
+on free plans (Cloudflare for the rooms; Supabase, a WebDAV server or Google Drive for the sync), and both are optional.
 
 ## Getting started
 
@@ -54,13 +55,14 @@ on free plans (Cloudflare and Supabase), and both are optional.
    the APK on Android, or the package for your OS on desktop (`.msi`/`.exe`
    on Windows, `.dmg` on macOS, `.AppImage` on Linux). On Linux make the AppImage executable
    (`chmod +x mugenx-linux-x86_64.AppImage`), keep it in a folder you can write to so that it can
-   update itself, and install `libmpv2` (or VLC) from your distribution to play videos. Windows and
+   update itself, and open it once: it adds itself to the applications menu, and does so again if you
+   move it. Install `libmpv2` (or VLC) from your distribution to play videos. Windows and
    macOS packages already include the player library.
 2. **Add sources**: *Settings › Extensions › Add repository*, paste a repository URL and install the
    providers you want ([guide](docs/EXTENSIONS.md)).
 3. **Optional**:
-   - connect **AniList** or **MyAnimeList** in *Settings › Account*
-     ([guide](docs/LIBRARY.md#anilist-and-myanimelist));
+   - connect **AniList**, **MyAnimeList**, **Kitsu** or **Simkl** in *Settings › Account*
+     ([guide](docs/LIBRARY.md#anilist-myanimelist-kitsu-and-simkl));
    - set up **Cloud sync** in *Settings › Account › Cloud sync* ([guide](docs/CLOUD_SYNC.md));
    - set your **rooms server** in *Settings › Watch together* ([guide](docs/WATCH_TOGETHER.md));
    - choose a folder for **automatic backups** in *Settings › Backup and restore*.
@@ -87,10 +89,12 @@ Requires JDK 17+ and the Android SDK.
 ./gradlew desktopTest :desktopApp:test  # tests
 ```
 
-Two optional keys in `local.properties` turn on features in your own builds: a TMDB key
-(`tmdb.apiKey=…`) for descriptions, cast and episode details, and a MyAnimeList client ID
+A few optional keys in `local.properties` turn on features in your own builds: a TMDB key
+(`tmdb.apiKey=…`) for descriptions, cast and episode details, a MyAnimeList client ID
 (`mal.clientId=…`, an app without secret and with redirect URL `mugenx://myanimelist`) to connect
-MyAnimeList. That file is never committed.
+MyAnimeList, a Simkl client ID (`simkl.clientId=…`, an AUTH V2 app of type *Mobile, desktop & browser
+apps*) to connect Simkl. Google Drive needs `google.clientId=…` and `google.clientSecret=…`, an OAuth client of
+type *TVs and Limited Input devices* in a project with the Google Drive API enabled. That file is never committed.
 
 ## Create a provider
 
@@ -108,6 +112,11 @@ https://raw.githubusercontent.com/FabioFapi/MugenX-SampleProvider/builds/repo.js
 
 Every version has its own [release](https://github.com/FabioFapi/MugenX/releases) with notes and
 packages; the notes of all of them are in [CHANGELOG.md](CHANGELOG.md).
+
+## Privacy
+
+No ads, no analytics, no server of the app: the [privacy policy](docs/privacy/en.md) says what stays
+on your device and which services the app talks to.
 
 ## License
 

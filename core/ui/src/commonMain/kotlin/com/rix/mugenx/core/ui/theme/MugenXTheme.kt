@@ -1,6 +1,7 @@
 package com.rix.mugenx.core.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.rix.mugenx.core.ui.platform.platformSystemFontFamily
 import com.rix.mugenx.core.ui.platform.platformDynamicColorScheme
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.rix.mugenx.core.ui.modifier.LocalShimmerColors
 import com.rix.mugenx.core.ui.modifier.ShimmerColors
 import com.materialkolor.rememberDynamicColorScheme
@@ -24,6 +26,7 @@ import com.materialkolor.rememberDynamicColorScheme
  * the chosen seed color, optional pure black for OLED screens, M3 Expressive typography in the
  * operating system's UI font and shimmer colors. The preferences in use are exposed through LocalThemePreferences, so a part
  * of the UI (such as the video player) can apply the same theme forced to dark.
+ * [seedColorScheme] gives the generated palette outside of Compose UI, for the widgets.
  */
 
 data class ThemePreferences(
@@ -72,6 +75,11 @@ fun MugenXTheme(
             content = content,
         )
     }
+}
+
+fun seedColorScheme(seedColor: Color, dark: Boolean, pureBlack: Boolean): ColorScheme {
+    val scheme = dynamicColorScheme(seedColor = seedColor, isDark = dark, isAmoled = dark && pureBlack, style = PaletteStyle.TonalSpot)
+    return if (dark && pureBlack) scheme.copy(background = PureBlack, surface = PureBlack) else scheme
 }
 
 private fun systemTypography(fontFamily: FontFamily?): Typography {

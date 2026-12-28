@@ -13,6 +13,7 @@ import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.data.tmdb.TmdbImages
 import com.rix.mugenx.core.data.tmdb.TmdbKind
 import com.rix.mugenx.core.data.tmdb.TmdbMatching
+import com.rix.mugenx.core.data.tmdb.TmdbNotFoundException
 import com.rix.mugenx.core.data.tmdb.TmdbSeasonDto
 import com.rix.mugenx.core.data.tmdb.TmdbCastDto
 import com.rix.mugenx.core.data.tmdb.TmdbCrewDto
@@ -56,7 +57,8 @@ import kotlin.math.abs
  *
  * A title is tied to TMDB once (TMDB id, IMDb id, AniList titles, title and year, see
  * [TmdbTitleMatcher]) and the match is kept in the database ([TmdbMatchDao]) with a snapshot
- * for the cards. The user can correct it ([setManualMatch], [useSourceData]). Without a TMDB
+ * for the cards, whose images are checked again once a month. A match whose page TMDB has deleted is
+ * searched again. The user can correct it ([setManualMatch], [useSourceData]). Without a TMDB
  * key, or when nothing matches, the provider's data is shown as it is. Ratings and reviews are
  * not touched here (TitleReviewsRepository).
  */
@@ -145,10 +147,12 @@ class TitleMetadataRepository(
         val cached = dao.get(item.sourceProviderId, item.id)
         if (cached != null) {
             val fresh = cached.manual || cached.tmdbId != null || currentTimeMillis() - cached.checkedAtEpochMillis < RETRY_NOT_FOUND_MS
-            if (fresh) {
+            val pageCanTell = details != null && cached.tmdbId == null && !cached.manual && details.mayNotBeAnime()
+            if (fresh && !pageCanTell) {
                 val unreadable = cached.title?.let { !LATIN.containsMatchIn(it) } == true && LATIN.containsMatchIn(item.title)
                 val stale = cached.language != language || unreadable
-                return if (cached.tmdbId != null && stale) refreshSnapshot(cached, language, item) else cached
+                val old = details == null && currentTimeMillis() - cached.checkedAtEpochMillis > IMAGES_KEPT_MS
+                return if (cached.tmdbId != null && (stale || old)) refreshSnapshot(cached, language, item, keepName = !stale) else cached
             }
         }
         val key = "${item.sourceProviderId}/${item.id}"
@@ -183,6 +187,7 @@ class TitleMetadataRepository(
         val hit = try {
             matcher.match(base.copy(item = searchItem), language, searchAni)
                 ?: if (seasonTitle.hasMarker) matcher.match(base.copy(item = item.copy(year = null)), language, searchAni) else null
+                ?: if (details?.mayNotBeAnime() == true) liveAction(base, language) else null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -198,6 +203,23 @@ class TitleMetadataRepository(
         dao.get(item.sourceProviderId, item.id)?.takeIf { it.manual }?.let { return it }
         save(entity)
         return entity
+    }
+
+    private fun MediaDetails.mayNotBeAnime(): Boolean =
+        item.type == MediaType.ANIME && externalIds.aniList == null && externalIds.myAnimeList == null
+
+    private suspend fun liveAction(details: MediaDetails, language: String): Pair<TmdbKind, TmdbTitleDto>? {
+        val type = if (details.seasons.sumOf { it.episodes.size } > 1) MediaType.TV_SHOW else MediaType.MOVIE
+        val item = details.item.copy(type = type)
+        val names = TmdbMatching.Wanted(listOf(item.title, TmdbMatching.cleanTitle(item.title)), item.year, animation = false)
+        return matcher.match(details.copy(item = item), language, null)?.takeIf { (_, title) -> TmdbMatching.hasSameName(title, names) }
+    }
+
+    private fun MediaDetails.typeWith(kind: TmdbKind, title: TmdbTitleDto): MediaType = when {
+        !mayNotBeAnime() -> item.type
+        title.isAnimation && title.originalLanguage.let { it == null || it in ANIME_LANGUAGES } -> item.type
+        kind == TmdbKind.MOVIE -> MediaType.MOVIE
+        else -> MediaType.TV_SHOW
     }
 
     private fun snapshot(
@@ -233,13 +255,14 @@ class TitleMetadataRepository(
         )
     }
 
-    private suspend fun refreshSnapshot(cached: TmdbMatchEntity, language: String, source: MediaItem): TmdbMatchEntity {
+    private suspend fun refreshSnapshot(cached: TmdbMatchEntity, language: String, source: MediaItem, keepName: Boolean): TmdbMatchEntity {
         val kind = kindOf(cached.kind) ?: return cached
         val id = cached.tmdbId ?: return cached
         val title = runCatching { permits.withPermit { tmdb.details(kind, id, language) } }
             .onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return cached
         val placed = cached.title != null && (cached.season != null || !SeasonMapper.seasonTitle(source.title).hasMarker)
         val updated = snapshot(source, kind, title, cached.season, cached.manual, language, placed)
+            .let { if (keepName) it.copy(title = cached.title, year = cached.year) else it }
         save(updated)
         return updated
     }
@@ -297,14 +320,21 @@ class TitleMetadataRepository(
         artOf(key(item)).value = null
     }
 
-    suspend fun enrich(details: MediaDetails): EnrichedDetails {
+    suspend fun enrich(details: MediaDetails): EnrichedDetails = enrich(details, searchAgain = true)
+
+    private suspend fun enrich(details: MediaDetails, searchAgain: Boolean): EnrichedDetails {
         if (!enabled) return EnrichedDetails(details, null, TmdbMatchInfo.Disabled)
         val match = match(details.item, details) ?: return EnrichedDetails(details, null, TmdbMatchInfo.Unmatched(false))
         val kind = kindOf(match.kind)
         val id = match.tmdbId
         if (kind == null || id == null) return EnrichedDetails(details, null, TmdbMatchInfo.Unmatched(match.manual))
         val language = currentLocaleTag()
-        val title = fullDetails(kind, id, language)
+        val page = fullDetails(kind, id, language)
+        if (page.exceptionOrNull() is TmdbNotFoundException && !match.manual && searchAgain) {
+            resetMatch(details.item)
+            return enrich(details, searchAgain = false)
+        }
+        val title = page.getOrNull()
             ?: return EnrichedDetails(details, null, TmdbMatchInfo.Matched(kind, id, match.title.orEmpty(), match.year, match.manual))
         val english = if (title.overview.isNullOrBlank() && !language.startsWith("en")) {
             runCatching { tmdb.details(kind, id, ENGLISH) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
@@ -322,7 +352,8 @@ class TitleMetadataRepository(
         if (snap.copy(checkedAtEpochMillis = 0) != match.copy(checkedAtEpochMillis = 0)) save(snap)
 
         val info = TmdbMatchInfo.Matched(kind, id, title.displayTitle.orEmpty(), title.year, match.manual)
-        return EnrichedDetails(merged.details, extras(kind, title, language, merged.episodeScores), info)
+        val typed = merged.details.copy(item = shown.copy(type = details.typeWith(kind, title)))
+        return EnrichedDetails(typed, extras(kind, title, language, merged.episodeScores), info)
     }
 
     private class Merged(val details: MediaDetails, val season: Int?, val episodeScores: Map<String, Double> = emptyMap())
@@ -502,9 +533,9 @@ class TitleMetadataRepository(
         )
     }
 
-    private suspend fun fullDetails(kind: TmdbKind, id: Int, language: String): TmdbTitleDto? =
+    private suspend fun fullDetails(kind: TmdbKind, id: Int, language: String): Result<TmdbTitleDto> =
         runCatching { permits.withPermit { tmdb.fullDetails(kind, id, language) } }
-            .onFailure { if (it is CancellationException) throw it }.getOrNull()
+            .onFailure { if (it is CancellationException) throw it }
 
     private suspend fun season(id: Int, number: Int, language: String): TmdbSeasonDto? =
         runCatching { permits.withPermit { tmdb.season(id, number, language) } }
@@ -526,10 +557,12 @@ class TitleMetadataRepository(
         const val MAX_SEASONS = 40
         const val MAX_PART_SEASONS = 3
         const val SEASONS_GROUP = 6
+        val ANIME_LANGUAGES = setOf("ja", "zh", "ko")
         const val ANILIST_WAIT_MS = 4_000L
         const val PLACEHOLDER_PROVIDER = "placeholder"
         const val ENGLISH = "en-US"
         const val RETRY_NOT_FOUND_MS = 24L * 60 * 60 * 1000
+        const val IMAGES_KEPT_MS = 30L * 24 * 60 * 60 * 1000
     }
 }
 

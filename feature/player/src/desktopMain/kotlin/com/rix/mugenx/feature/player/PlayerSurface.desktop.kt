@@ -26,6 +26,7 @@ import com.rix.mugenx.core.network.ResizeModeOption
 import com.rix.mugenx.core.network.SubtitleStyle
 import com.rix.mugenx.core.player.AppPlayer
 import com.rix.mugenx.core.player.VideoFrameSource
+import com.rix.mugenx.core.player.framePng
 import com.rix.mugenx.core.resources.Res
 import com.rix.mugenx.core.resources.player_vlc_missing
 import org.jetbrains.compose.resources.stringResource
@@ -42,8 +43,15 @@ actual fun PlayerSurface(
     modifier: Modifier,
     resizeMode: ResizeModeOption,
     subtitleStyle: SubtitleStyle,
+    capture: VideoFrameCapture?,
 ) {
     val engine = player as? VideoFrameSource
+    if (capture != null) {
+        DisposableEffect(capture, engine) {
+            capture.source = engine?.let { it::framePng }
+            onDispose { capture.source = null }
+        }
+    }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (engine == null) {
             Text(
@@ -98,6 +106,9 @@ actual val HiddenPointerIcon: PointerIcon = PointerIcon(
         "hidden",
     ),
 )
+
+@Composable
+actual fun rememberScreenshotAction(onScreenshot: () -> Unit): () -> Unit = onScreenshot
 
 @Composable
 actual fun CastButton() = Unit

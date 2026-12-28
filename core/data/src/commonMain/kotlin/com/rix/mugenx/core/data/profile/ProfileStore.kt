@@ -20,8 +20,10 @@ data class Profile(
     val name: String? = null,
     val avatar: Int = 0,
     val createdAtEpochMillis: Long = 0L,
+    val showAdultContent: Boolean = false,
 ) {
     val isMain: Boolean get() = id == MAIN_PROFILE_ID
+    val isCustomized: Boolean get() = !isMain || name != null || showAdultContent
 }
 
 const val PROFILE_STORE_NAME = "profiles"

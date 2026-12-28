@@ -26,7 +26,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import okio.IOException
 
 /**
  * Minimal client of a Supabase project's REST APIs: Auth (GoTrue: sign up, password sign in,
@@ -73,10 +72,6 @@ data class SyncRow(
     @SerialName("server_ms") val serverMs: Long? = null,
 )
 
-class SupabaseException(val kind: Kind, message: String) : IOException(message) {
-    enum class Kind { INVALID_PROJECT, INVALID_CREDENTIALS, EMAIL_NOT_CONFIRMED, USER_EXISTS, WEAK_PASSWORD, SESSION_EXPIRED, MISSING_TABLE, RATE_LIMITED, OTHER }
-}
-
 const val SYNC_TABLE = "composestream_sync"
 
 class SupabaseApi(private val client: HttpClient) {
@@ -101,9 +96,9 @@ class SupabaseApi(private val client: HttpClient) {
 
     suspend fun checkProject(project: SupabaseProject) = withContext(ioDispatcher) {
         val response = runCatching { client.get("${project.url}/auth/v1/settings") { project(project) } }
-            .getOrElse { throw SupabaseException(SupabaseException.Kind.INVALID_PROJECT, it.message ?: "unreachable") }
+            .getOrElse { throw SyncException(SyncException.Kind.INVALID_PROJECT, it.message ?: "unreachable") }
         if (!response.status.isSuccess()) {
-            throw SupabaseException(SupabaseException.Kind.INVALID_PROJECT, "HTTP ${response.status.value}")
+            throw SyncException(SyncException.Kind.INVALID_PROJECT, "HTTP ${response.status.value}")
         }
     }
 
@@ -135,8 +130,8 @@ class SupabaseApi(private val client: HttpClient) {
         }
         if (response.status.value == 400 || response.status.value == 401) {
             val failure = error(response.status.value, response.bodyAsText())
-            throw if (failure.kind == SupabaseException.Kind.INVALID_PROJECT) failure
-            else SupabaseException(SupabaseException.Kind.SESSION_EXPIRED, failure.message.orEmpty())
+            throw if (failure.kind == SyncException.Kind.INVALID_PROJECT) failure
+            else SyncException(SyncException.Kind.SESSION_EXPIRED, failure.message.orEmpty())
         }
         parseSession(response)
     }
@@ -190,23 +185,23 @@ class SupabaseApi(private val client: HttpClient) {
         )
     }
 
-    private fun error(status: Int, text: String): SupabaseException {
+    private fun error(status: Int, text: String): SyncException {
         val body = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
         fun field(name: String) = body?.get(name)?.jsonPrimitive?.contentOrNull
         val code = (field("error_code") ?: field("code") ?: field("error")).orEmpty()
         val message = field("msg") ?: field("error_description") ?: field("message") ?: text.ifBlank { "HTTP $status" }
         val kind = when {
-            message.contains("Invalid API key", ignoreCase = true) || code == "no_api_key" -> SupabaseException.Kind.INVALID_PROJECT
-            code == "invalid_credentials" || code == "invalid_grant" -> SupabaseException.Kind.INVALID_CREDENTIALS
-            code == "email_not_confirmed" -> SupabaseException.Kind.EMAIL_NOT_CONFIRMED
-            code == "user_already_exists" || code == "email_exists" -> SupabaseException.Kind.USER_EXISTS
-            code == "weak_password" -> SupabaseException.Kind.WEAK_PASSWORD
-            code == "42P01" || code == "PGRST205" || code == "PGRST204" -> SupabaseException.Kind.MISSING_TABLE
-            code == "over_request_rate_limit" || code == "over_email_send_rate_limit" || status == 429 -> SupabaseException.Kind.RATE_LIMITED
-            status == 401 || code == "PGRST301" || code == "PGRST303" || code == "bad_jwt" -> SupabaseException.Kind.SESSION_EXPIRED
-            else -> SupabaseException.Kind.OTHER
+            message.contains("Invalid API key", ignoreCase = true) || code == "no_api_key" -> SyncException.Kind.INVALID_PROJECT
+            code == "invalid_credentials" || code == "invalid_grant" -> SyncException.Kind.INVALID_CREDENTIALS
+            code == "email_not_confirmed" -> SyncException.Kind.EMAIL_NOT_CONFIRMED
+            code == "user_already_exists" || code == "email_exists" -> SyncException.Kind.USER_EXISTS
+            code == "weak_password" -> SyncException.Kind.WEAK_PASSWORD
+            code == "42P01" || code == "PGRST205" || code == "PGRST204" -> SyncException.Kind.MISSING_TABLE
+            code == "over_request_rate_limit" || code == "over_email_send_rate_limit" || status == 429 -> SyncException.Kind.RATE_LIMITED
+            status == 401 || code == "PGRST301" || code == "PGRST303" || code == "bad_jwt" -> SyncException.Kind.SESSION_EXPIRED
+            else -> SyncException.Kind.OTHER
         }
-        return SupabaseException(kind, message)
+        return SyncException(kind, message)
     }
 }
 

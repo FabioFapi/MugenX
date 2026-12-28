@@ -47,7 +47,6 @@ kotlin {
             kotlin.srcDir("src/jvmShared/kotlin")
             dependencies {
                 implementation(libs.dbus.java.core)
-                implementation(libs.dbus.java.transport.unixsocket)
                 implementation(project(":core:extension-compat"))
                 implementation(libs.dex2jar)
                 implementation(libs.apk.parser)

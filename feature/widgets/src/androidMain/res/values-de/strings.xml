@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_continue_name">Weiterschauen</string>
+    <string name="widget_continue_description">Was du begonnen hast, mit einem Tippen fortsetzen</string>
+    <string name="widget_new_episodes_name">Neue Folgen</string>
+    <string name="widget_new_episodes_description">Neue Folgen der Serien, denen du folgst</string>
+    <string name="widget_calendar_name">Veröffentlichungskalender</string>
+    <string name="widget_calendar_description">Wann deine Serien erscheinen, Tag für Tag</string>
+    <string name="widget_preview_title">Serientitel</string>
+    <string name="widget_preview_episode">Folge 5</string>
+</resources>

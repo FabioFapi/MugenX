@@ -74,6 +74,11 @@ class DerivedCalendar(
     ): List<ScheduledRelease> =
         releases(titles.filter { it.type != MediaType.MOVIE }.distinctBy { it.id }, CATALOG_PARALLEL, fromEpochMillis until toEpochMillis, zone, language)
 
+    fun unanswered(titles: List<MediaItem>): List<MediaItem> = titles.filter { title ->
+        val key = "${title.sourceProviderId}/${title.id}"
+        detailsCache.containsKey(key) && detailsCache[key] == null
+    }
+
     private suspend fun catalog(providerId: String): List<MediaItem> = catalogCache[providerId] ?: run {
         val found = withTimeoutOrNull(CATALOG_TIMEOUT_MS) { runCatching { aggregator.homeCatalogOf(providerId) }.getOrNull() }.orEmpty()
         currentCoroutineContext().ensureActive()

@@ -1,4 +1,4 @@
-package com.rix.mugenx.core.data.linux
+package com.rix.mugenx.core.common.linux
 
 import com.rix.mugenx.core.common.AppLog
 import org.freedesktop.dbus.connections.impl.DBusConnection
@@ -17,7 +17,7 @@ object LinuxSessionBus {
             .getOrNull()
     }
 
-    internal fun hasOwner(name: String): Boolean = runCatching {
+    fun hasOwner(name: String): Boolean = runCatching {
         val bus = connection ?: return false
         bus.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java).NameHasOwner(name)
     }.getOrDefault(false)

@@ -13,6 +13,7 @@ import com.rix.mugenx.core.data.tmdb.TmdbKind
 import com.rix.mugenx.core.data.tmdb.TmdbMatching
 import com.rix.mugenx.core.data.tmdb.TmdbNotFoundException
 import com.rix.mugenx.core.data.tmdb.TmdbReviewDto
+import com.rix.mugenx.core.data.tmdb.TmdbReviewPageDto
 import com.rix.mugenx.core.data.tmdb.TmdbApi
 import com.rix.mugenx.core.data.tmdb.TmdbTitleMatcher
 import com.rix.mugenx.core.data.tmdb.TmdbTitleDto
@@ -30,19 +31,19 @@ import kotlin.time.Instant
 /**
  * Ratings and reviews of a title from any extension.
  *
- * Ratings ([TitleRatings]): for anime, the mean of the users' scores on AniList and MyAnimeList
- * (whichever know it, by exact id: the extension's, or the MyAnimeList id AniList gives); for
- * everything else, TMDB's.
+ * Ratings ([TitleRatings]): the users' score on every platform that knows the title, each on its
+ * own: AniList and MyAnimeList by exact id (the extension's, or the MyAnimeList id AniList gives)
+ * and TMDB. [chosen] picks the one to show, or the mean of two, the same as in lists.
  *
  * Reviews come from every source that has some, listed in [orderSources] order:
  * - AniList, for anime whose extension gives an AniList or MyAnimeList id (exact match by id);
  * - MyAnimeList, for the same anime, through Jikan ([JikanApi]: MyAnimeList's own API has no
  *   reviews, it only gives the score);
- * - TMDB (with a key), for everything: the title is tied to TMDB with the first piece of data
+ * - TMDB (with a key), for films and series, never for anime: the title is tied to TMDB with the first piece of data
  *   that works, in order TMDB id, IMDb id, AniList titles, plain title and year.
- * In practice anime have AniList and MyAnimeList, films and series TMDB. The screen shows the
+ * So anime have AniList and MyAnimeList, films and series TMDB. The screen shows the
  * first and lets the user switch to the others.
- * Results (also "nothing found") are kept in memory for the session.
+ * Results (also "nothing found") are kept in memory for the session, unless a platform did not answer.
  */
 
 enum class ReviewSource(val label: String) { ANILIST("AniList"), MYANIMELIST("MyAnimeList"), TMDB("TMDB") }
@@ -52,10 +53,11 @@ data class TitleRating(
     val score: Double,
     val voteCount: Int,
     val pageUrl: String,
+    val averagedWith: ReviewSource? = null,
 )
 
-data class TitleRatings(val ratings: List<TitleRating>) {
-    val average: Double? get() = ratings.takeIf { it.isNotEmpty() }?.map { it.score }?.average()
+data class TitleRatings(val ratings: List<TitleRating>, val selected: Int = 0) {
+    val main: TitleRating get() = ratings[selected]
 }
 
 data class TitleReviews(
@@ -130,7 +132,7 @@ class TitleReviewsRepository(
     }
 
     suspend fun reviews(details: MediaDetails, language: String): ReviewsLookup {
-        val key = "${details.item.sourceProviderId}/${details.item.id}/$language"
+        val key = "${details.item.sourceProviderId}/${details.item.id}/${details.item.type}/$language"
         mutex.withLock { cache[key]?.let { return ReviewsLookup(it.ratings, it.sources, complete = true) } }
         val (result, complete) = load(details, language)
         if (complete) {
@@ -160,26 +162,29 @@ class TitleReviewsRepository(
                 runCatching { jikan.reviews(malId) }.onFailure { if (it is CancellationException) throw it }
             } else Result.success(null)
         }
-        val tmdbResult = if (tmdb.enabled) {
+        val usesTmdb = tmdb.enabled && details.item.type != MediaType.ANIME
+        val tmdbResult = if (usesTmdb) {
             runCatching { loadTmdb(details, language, aniInfo?.titles) }
                 .onFailure { if (it is CancellationException) throw it }
         } else Result.success(null)
-        val tmdbReviews = tmdbResult.getOrNull()
+        val tmdbReviews = tmdbResult.getOrNull()?.reviews
         val malResult = malDeferred.await()
         val malReviewsResult = malReviewsDeferred.await()
-        val complete = aniResult.isSuccess && tmdbResult.isSuccess && malResult.isSuccess && malReviewsResult.isSuccess
+        val complete = aniResult.isSuccess && tmdbResult.isSuccess && tmdbResult.getOrNull()?.complete != false &&
+            malResult.isSuccess && malReviewsResult.isSuccess
 
-        val animeRatings = listOfNotNull(aniInfo?.toRating(), malResult.getOrNull()?.toRating())
-        val tmdbRating = tmdbReviews?.score?.let { TitleRating(ReviewSource.TMDB, it, tmdbReviews.voteCount, tmdbReviews.pageUrl) }
-        val titleRatings = when {
-            animeRatings.isNotEmpty() -> TitleRatings(animeRatings)
-            tmdbRating != null -> TitleRatings(listOf(tmdbRating))
-            else -> null
-        }
+        val tmdbRating = tmdbReviews?.takeIf { it.voteCount >= MIN_TMDB_VOTES }?.score
+            ?.let { TitleRating(ReviewSource.TMDB, it, tmdbReviews.voteCount, tmdbReviews.pageUrl) }
+        val found = listOfNotNull(aniInfo?.toRating(), malResult.getOrNull()?.toRating(), tmdbRating)
+        val titleRatings = found.takeIf { it.isNotEmpty() }?.let(::TitleRatings)
 
-        if (complete) {
-            ratings.putExact(details.item, titleRatings?.average, titleRatings?.ratings?.firstOrNull()?.source)
+        val answered = buildSet {
+            val hasAnimeId = ids.aniList != null || ids.myAnimeList != null
+            if (hasAnimeId && aniResult.isSuccess) add(ReviewSource.ANILIST)
+            if (hasAnimeId && aniResult.isSuccess && malResult.isSuccess && myAnimeList.enabled) add(ReviewSource.MYANIMELIST)
+            if (usesTmdb && tmdbResult.isSuccess) add(ReviewSource.TMDB)
         }
+        ratings.putExact(details.item, answered.associateWith { source -> found.find { it.source == source }?.score }, malId)
 
         val malReviews = malReviewsResult.getOrNull()?.let { malId?.let { id -> it.toTitleReviews(id, malResult.getOrNull()) } }
         val sources = orderSources(listOfNotNull(aniInfo?.toTitleReviews(), malReviews, tmdbReviews))
@@ -240,19 +245,32 @@ class TitleReviewsRepository(
         )
     }
 
-    private suspend fun loadTmdb(details: MediaDetails, language: String, aniTitles: AniListTitles?): TitleReviews? {
+    private class TmdbReviews(val reviews: TitleReviews, val complete: Boolean)
+
+    private suspend fun reviewPage(kind: TmdbKind, id: Int, language: String?): Result<TmdbReviewPageDto> =
+        try {
+            Result.success(tmdb.reviews(kind, id, language))
+        } catch (_: TmdbNotFoundException) {
+            Result.success(TmdbReviewPageDto())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private suspend fun loadTmdb(details: MediaDetails, language: String, aniTitles: AniListTitles?): TmdbReviews? {
         val (kind, title) = matchTmdb(details, language, aniTitles) ?: return null
         return coroutineScope {
-            val local = async { runCatching { tmdb.reviews(kind, title.id, language) }.getOrNull() }
-            val all = async { runCatching { tmdb.reviews(kind, title.id) }.getOrNull() }
-            val localPage = local.await()
-            val allPage = all.await()
+            val local = async { reviewPage(kind, title.id, language) }
+            val all = async { reviewPage(kind, title.id, null) }
+            val pages = listOf(local.await(), all.await())
+            val (localPage, allPage) = pages.map { it.getOrNull() }
             val reviews = (localPage?.results.orEmpty() + allPage?.results.orEmpty())
                 .distinctBy { it.id }
                 .map { it.toReview() }
                 .filter { it.content.isNotBlank() }
             val page = "https://www.themoviedb.org/${kind.path}/${title.id}"
-            TitleReviews(
+            val found = TitleReviews(
                 source = ReviewSource.TMDB,
                 score = title.voteAverage?.takeIf { title.voteCount > 0 && it > 0 },
                 voteCount = title.voteCount,
@@ -263,6 +281,7 @@ class TitleReviewsRepository(
                 matchedTitle = title.displayTitle ?: details.item.title,
                 matchedYear = title.year,
             )
+            TmdbReviews(found, complete = pages.all { it.isSuccess })
         }
     }
 

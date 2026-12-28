@@ -9,21 +9,28 @@ import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.NativeLongByReference
 import com.sun.jna.ptr.PointerByReference
 import java.awt.Window
+import java.nio.file.Path
 
 /**
  * Which windows of the app are on the workspace the user sees (macOS Spaces, Windows virtual
- * desktops, X11 desktops, Hyprland workspaces). Java has no API for it, so each system is asked.
+ * desktops, X11 desktops, Hyprland workspaces, Plasma desktops on Wayland). Java has no API for it,
+ * so each system is asked. A Wayland window cannot place, raise or show itself either: where the app
+ * has to ask for that after the window is open, [placePictureInPicture] (false: the window is not
+ * there yet, to be asked again) and [goTo] do it.
  */
 internal fun interface Workspaces {
     fun isOnCurrent(window: Window): Boolean?
+    fun placePictureInPicture(window: Window): Boolean = true
+    fun goTo(window: Window) = Unit
 }
 
-internal fun systemWorkspaces(): Workspaces = runCatching {
+internal fun systemWorkspaces(cache: Path): Workspaces = runCatching {
     val os = System.getProperty("os.name").orEmpty().lowercase()
     when {
         os.startsWith("mac") -> MacWorkspaces()
         os.startsWith("windows") -> WindowsWorkspaces()
         HyprlandSocket.available -> HyprlandWorkspaces()
+        LinuxToolkit.isWayland -> KWinWorkspaces.start(cache) ?: Workspaces { null }
         else -> X11Workspaces()
     }
 }.getOrElse {

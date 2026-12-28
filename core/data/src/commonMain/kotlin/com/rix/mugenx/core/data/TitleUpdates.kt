@@ -69,8 +69,9 @@ class TitleUpdatesRepository(
     suspend fun markAllSeen() = dao.markAllSeen()
 
     suspend fun checkAll(): List<TitleUpdate> = coroutineScope {
+        aggregator.awaitInstalled()
         val eligible = library.observeWatchlist().first().filter {
-            it.item.type != MediaType.MOVIE && it.status in CheckedStatuses
+            it.item.type != MediaType.MOVIE && it.status in FollowedStatuses
         }
         val semaphore = Semaphore(PARALLEL_CHECKS)
         eligible.map { entry -> async { semaphore.withPermit { check(entry.item, entry.status == LibraryStatus.WATCHING) } } }
@@ -112,10 +113,11 @@ class TitleUpdatesRepository(
     }
 
     private companion object {
-        val CheckedStatuses = setOf(LibraryStatus.WATCHING, LibraryStatus.PLAN_TO_WATCH, LibraryStatus.ON_HOLD)
         const val PARALLEL_CHECKS = 3
     }
 }
+
+internal val FollowedStatuses = setOf(LibraryStatus.WATCHING, LibraryStatus.PLAN_TO_WATCH, LibraryStatus.ON_HOLD)
 
 internal val APK_VERSION_LABELS = setOf("SUB", "SUB ENG", "DUB", "ITA", "GER", "VF", "LAT", "ESP", "ENG")
 

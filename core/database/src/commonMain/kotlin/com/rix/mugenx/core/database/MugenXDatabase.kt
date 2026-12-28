@@ -27,7 +27,7 @@ import androidx.room.RoomDatabaseConstructor
         TmdbMatchEntity::class,
         TmdbResponseEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 @ConstructedBy(MugenXDatabaseConstructor::class)

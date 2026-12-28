@@ -1,5 +1,6 @@
 package com.rix.mugenx.core.player
 
+import com.rix.mugenx.core.common.AppLog
 import com.rix.mugenx.core.common.currentTimeMillis
 
 import androidx.lifecycle.ViewModel
@@ -8,6 +9,11 @@ import com.rix.mugenx.core.data.PlaybackProgressRepository
 import com.rix.mugenx.core.data.ProviderAggregator
 import com.rix.mugenx.core.data.SeriesContext
 import com.rix.mugenx.core.data.anilist.AniListRepository
+import com.rix.mugenx.core.data.kitsu.KitsuRepository
+import com.rix.mugenx.core.data.metadata.TitleMetadataRepository
+import com.rix.mugenx.core.data.simkl.SimklKind
+import com.rix.mugenx.core.data.simkl.SimklRef
+import com.rix.mugenx.core.data.simkl.SimklRepository
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListRepository
 import com.rix.mugenx.core.data.aniskip.AniSkipRepository
 import com.rix.mugenx.core.data.aniskip.SkipInterval
@@ -15,12 +21,14 @@ import com.rix.mugenx.core.data.aniskip.SkipIntervals
 import com.rix.mugenx.core.data.aniskip.SkipType
 import com.rix.mugenx.core.model.ExternalIds
 import com.rix.mugenx.core.model.MediaItem
+import com.rix.mugenx.core.model.MediaType
 import com.rix.mugenx.core.network.AppPreferences
 import com.rix.mugenx.core.network.SettingsRepository
 import com.rix.mugenx.core.providerapi.PlaybackSource
 import com.rix.mugenx.core.providerapi.SubtitleTrack
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.resources.UiText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +44,7 @@ import kotlin.time.TimeSource
 
 /**
  * Activity-scoped player ViewModel: what is playing (sources and episode queue), source
- * switching, next/previous episode, periodic saving of the playback position, AniList and MyAnimeList
+ * switching, next/previous episode, periodic saving of the playback position, AniList, MyAnimeList, Kitsu and Simkl
  * progress update once an episode counts as watched, and AniSkip opening/ending intervals for
  * the current episode (prefetched for its neighbours in the queue) with manual or automatic skip.
  * Near the end of an episode with a next one in the queue (from the AniSkip ending, or the last
@@ -45,6 +53,8 @@ import kotlin.time.TimeSource
  * down (only while playing) and then starts the next episode; the end of the video also moves on.
  * Loading the next episode is guarded so the countdown, the end of the video and the buttons
  * never start it twice.
+ * A screenshot is the frame given by the video surface, saved with the title, the episode and the
+ * position in its name; the session message says where it went, or that it could not be taken.
  */
 
 private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
@@ -90,11 +100,12 @@ data class Tracking(
     val aniListId: Int?,
     val episodeNumbers: Map<String, Int>,
     val malId: Int? = null,
+    val externalIds: ExternalIds = ExternalIds(),
+    val seasonNumbers: Map<String, Int> = emptyMap(),
 ) {
     companion object {
-        fun from(ids: ExternalIds?, episodeNumbers: Map<String, Int>): Tracking? =
-            if (ids == null || ids.aniList == null && ids.myAnimeList == null) null
-            else Tracking(ids.aniList, episodeNumbers, ids.myAnimeList)
+        fun from(ids: ExternalIds?, episodeNumbers: Map<String, Int>, seasonNumbers: Map<String, Int> = emptyMap()): Tracking? =
+            ids?.let { Tracking(it.aniList, episodeNumbers, it.myAnimeList, it, seasonNumbers) }
     }
 }
 
@@ -107,12 +118,18 @@ class AppPlayerViewModel(
     private val aggregator: ProviderAggregator,
     private val aniListRepository: AniListRepository,
     private val myAnimeListRepository: MyAnimeListRepository,
+    private val kitsuRepository: KitsuRepository,
+    private val simklRepository: SimklRepository,
+    private val metadataRepository: TitleMetadataRepository,
     private val aniSkipRepository: AniSkipRepository,
     private val sharedPlayback: SharedPlayback,
+    private val screenshots: ScreenshotRepository,
 ) : ViewModel() {
 
     private val trackedItems = mutableSetOf<String>()
     private val malTrackedItems = mutableSetOf<String>()
+    private val kitsuTrackedItems = mutableSetOf<String>()
+    private val simklTrackedItems = mutableSetOf<String>()
 
     val nowPlaying: StateFlow<NowPlaying?> = playerController.nowPlaying
     val isExpanded: StateFlow<Boolean> = playerController.isExpanded
@@ -151,6 +168,8 @@ class AppPlayerViewModel(
     private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
     val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
     private var sleepJob: Job? = null
+
+    private var screenshotJob: Job? = null
 
     fun setSleepTimer(minutes: Int) {
         sleepJob?.cancel()
@@ -451,6 +470,27 @@ class AppPlayerViewModel(
 
     fun resetSubtitleOffset() = shiftSubtitles(-(_session.value?.subtitleOffsetMs ?: 0L))
 
+    fun takeScreenshot(captureFrame: suspend () -> ByteArray?) {
+        val playing = nowPlaying.value ?: return
+        if (screenshotJob?.isActive == true) return
+        val current = _session.value
+        val episode = listOfNotNull(current?.currentSeason, current?.currentTitle).distinct().joinToString(" ").ifEmpty { null }
+        val name = screenshotName(playing.title, episode, player.currentPosition)
+        screenshotJob = viewModelScope.launch {
+            val message = try {
+                val png = captureFrame()
+                if (png == null) UiText.Res(Res.string.player_screenshot_failed)
+                else UiText.Res(Res.string.player_screenshot_saved, screenshots.save(png, name))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLog.w("Screenshot", "not saved", error)
+                UiText.Res(Res.string.player_screenshot_failed)
+            }
+            _session.value = _session.value?.copy(message = message)
+        }
+    }
+
     fun clearMessage() {
         _session.value = _session.value?.copy(message = null)
     }
@@ -477,6 +517,8 @@ class AppPlayerViewModel(
         _session.value = null
         trackedItems.clear()
         malTrackedItems.clear()
+        kitsuTrackedItems.clear()
+        simklTrackedItems.clear()
         playerController.stop()
     }
 
@@ -495,6 +537,46 @@ class AppPlayerViewModel(
     private fun markWatchedOnTrackers() {
         markWatchedOnAniList()
         markWatchedOnMyAnimeList()
+        markWatchedOnKitsu()
+        markWatchedOnSimkl()
+    }
+
+    private fun markWatchedOnSimkl() {
+        val s = _session.value ?: return
+        if (!preferences.value.simklAutoProgress || !simklRepository.enabled || simklRepository.user.value == null) return
+        val title = s.series ?: s.item
+        if (title.type == MediaType.EPISODE || !simklTrackedItems.add(s.item.id)) return
+        viewModelScope.launch {
+            runCatching {
+                val known = SimklRef.from(s.tracking?.externalIds, title.type)
+                val match = if (known?.kind == SimklKind.ANIME || title.type == MediaType.ANIME) null else metadataRepository.match(title)
+                val ref = known ?: SimklRef.from(match?.tmdbId?.let { ExternalIds(tmdb = "${match.kind}/$it") }, title.type) ?: return@launch
+                val seasons = s.tracking?.seasonNumbers.orEmpty()
+                val season = match?.season.takeIf { seasons.values.toSet() == setOf(1) } ?: seasons[s.item.id]
+                val episode = if (ref.kind == SimklKind.MOVIE) 1 else s.tracking?.episodeNumbers?.get(s.item.id) ?: return@launch
+                simklRepository.markWatched(ref, season, episode)
+            }.onFailure {
+                simklTrackedItems.remove(s.item.id)
+                _session.value = _session.value?.copy(message = UiText.from(it, Res.string.simkl_error_unavailable))
+            }
+        }
+    }
+
+    private fun markWatchedOnKitsu() {
+        val s = _session.value ?: return
+        val tracking = s.tracking ?: return
+        if (!preferences.value.kitsuAutoProgress || kitsuRepository.user.value == null) return
+        val episode = tracking.episodeNumbers[s.item.id] ?: return
+        if (!kitsuTrackedItems.add(s.item.id)) return
+        viewModelScope.launch {
+            runCatching {
+                val malId = aniSkipRepository.resolveMalId(tracking.malId, tracking.aniListId)
+                kitsuRepository.markWatched(malId, tracking.aniListId, episode)
+            }.onFailure {
+                kitsuTrackedItems.remove(s.item.id)
+                _session.value = _session.value?.copy(message = UiText.from(it, Res.string.kitsu_error_unavailable))
+            }
+        }
     }
 
     private fun markWatchedOnMyAnimeList() {

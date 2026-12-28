@@ -1,6 +1,7 @@
 package com.rix.mugenx.core.data.linux
 
 import com.rix.mugenx.core.common.AppLog
+import com.rix.mugenx.core.common.linux.LinuxSessionBus
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import javax.swing.SwingUtilities

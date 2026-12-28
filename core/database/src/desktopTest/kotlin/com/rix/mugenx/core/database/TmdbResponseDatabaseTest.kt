@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** The table of TMDB's answers on a real database file. */
+/** The table of TMDB's answers and the migrations from the latest versions, on a real database file. */
 class TmdbResponseDatabaseTest {
     private val folder = File.createTempFile("mugenx-db", "").apply { delete(); mkdirs() }
     private val file = File(folder, DATABASE_FILE_NAME)
@@ -29,6 +29,7 @@ class TmdbResponseDatabaseTest {
         }
         BundledSQLiteDriver().open(file.absolutePath).run {
             execSQL("DROP TABLE `tmdb_response`")
+            execSQL("ALTER TABLE `installed_plugin` DROP COLUMN `nsfw`")
             execSQL("PRAGMA user_version = 13")
             close()
         }
@@ -48,6 +49,7 @@ class TmdbResponseDatabaseTest {
             close()
         }
         BundledSQLiteDriver().open(file.absolutePath).run {
+            execSQL("ALTER TABLE `installed_plugin` DROP COLUMN `nsfw`")
             execSQL("PRAGMA user_version = 14")
             close()
         }
@@ -68,5 +70,24 @@ class TmdbResponseDatabaseTest {
         dao.trimToSize(20)
         assertEquals(listOf(null, "k3", "k4"), listOf("k2", "k3", "k4").map { dao.get(it)?.requestKey })
         db.close()
+    }
+
+    @Test
+    fun updatingFromVersion15KeepsThePluginsAndTheyCanBeMarkedAdult() = runBlocking<Unit> {
+        open().run {
+            listOf("a", "b").forEach { installedPluginDao().upsert(InstalledPluginEntity(it, it, "r", "d", "c", "f", true, 0)) }
+            close()
+        }
+        BundledSQLiteDriver().open(file.absolutePath).run {
+            execSQL("ALTER TABLE `installed_plugin` DROP COLUMN `nsfw`")
+            execSQL("PRAGMA user_version = 15")
+            close()
+        }
+        open().run {
+            assertEquals(false, installedPluginDao().get("a")?.nsfw)
+            installedPluginDao().markAdult(listOf("a"))
+            assertEquals(listOf(true, false), listOf("a", "b").map { installedPluginDao().get(it)?.nsfw })
+            close()
+        }
     }
 }

@@ -13,7 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,13 +28,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rix.mugenx.core.common.formatDecimal
 import com.rix.mugenx.core.data.anilist.AniListStatus
+import com.rix.mugenx.core.data.kitsu.KitsuStatus
 import com.rix.mugenx.core.data.myanimelist.MyAnimeListStatus
+import com.rix.mugenx.core.data.simkl.SimklKind
+import com.rix.mugenx.core.data.simkl.SimklStatus
 import com.rix.mugenx.core.resources.*
 import com.rix.mugenx.core.ui.component.MediaListRow
+import com.rix.mugenx.core.ui.device.LocalIsTv
 import com.rix.mugenx.core.ui.modifier.shimmer
 import com.rix.mugenx.core.ui.state.LoadState
 import com.rix.mugenx.core.ui.state.SkeletonLayout
@@ -38,7 +47,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Anime lists of the linked tracker accounts (AniList, MyAnimeList), grouped by status. Tapping
+ * Lists of the linked tracker accounts (AniList, MyAnimeList and Kitsu for anime, Simkl for films
+ * and series too), grouped by status. Tapping
  * a title searches for it in the providers: the tracker tells what is being watched, providers
  * where to watch it. Each list is downloaded again every time its tab is shown. With a header (on
  * phones) header, status filters and titles scroll together.
@@ -104,6 +114,79 @@ internal fun MyAnimeListLibrary(
             episodes = item.media.episodes,
             score = item.score.takeIf { it > 0 }?.toString(),
             onClick = { onSearchTitle(item.media.title) },
+        )
+    }
+}
+
+@Composable
+internal fun KitsuLibrary(
+    viewModel: LibraryViewModel,
+    onSearchTitle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    val state by viewModel.kitsu.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshKitsu() }
+    ShortcutHandler(AppShortcut.REFRESH) { viewModel.refreshKitsu() }
+    TrackerLibrary(
+        state = state,
+        placeholder = { placeholderKitsu },
+        statuses = KitsuStatus.entries,
+        statusLabel = { it.labelRes },
+        statusOf = { it.status },
+        key = { it.media.id },
+        onRetry = viewModel::loadKitsu,
+        modifier = modifier,
+        header = header,
+    ) { item ->
+        TrackerRow(
+            title = item.media.title,
+            coverUrl = item.media.coverUrl,
+            progress = item.progress,
+            episodes = item.media.episodes,
+            score = item.score.takeIf { it > 0 }?.let { formatDecimal(it, 1) },
+            onClick = { onSearchTitle(item.media.title) },
+        )
+    }
+}
+
+@Composable
+internal fun SimklLibrary(
+    viewModel: LibraryViewModel,
+    onSearchTitle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    val state by viewModel.simkl.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshSimkl() }
+    ShortcutHandler(AppShortcut.REFRESH) { viewModel.refreshSimkl() }
+    val uriHandler = LocalUriHandler.current
+    val isTv = LocalIsTv.current
+    TrackerLibrary(
+        state = state,
+        placeholder = { placeholderSimkl },
+        statuses = SimklStatus.entries,
+        statusLabel = { it.labelRes },
+        statusOf = { it.status },
+        key = { it.id },
+        onRetry = viewModel::loadSimkl,
+        modifier = modifier,
+        header = header,
+    ) { item ->
+        TrackerRow(
+            title = item.title,
+            coverUrl = item.coverUrl,
+            progress = item.progress.takeIf { item.kind != SimklKind.MOVIE },
+            episodes = item.episodes,
+            score = item.score.takeIf { it > 0 }?.toString(),
+            onClick = { onSearchTitle(item.title) },
+            trailing = if (isTv) null else {
+                {
+                    IconButton(onClick = { uriHandler.openUri(item.url) }) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(Res.string.simkl_open_page))
+                    }
+                }
+            },
         )
     }
 }
@@ -191,18 +274,21 @@ private fun Centered(content: @Composable () -> Unit) {
 private fun TrackerRow(
     title: String,
     coverUrl: String?,
-    progress: Int,
+    progress: Int?,
     episodes: Int?,
     score: String?,
     onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val watched = episodes?.let { stringResource(Res.string.anilist_row_episodes_of, progress, it) }
-        ?: stringResource(Res.string.anilist_row_episodes, progress)
+    val watched = progress?.let { seen ->
+        episodes?.let { stringResource(Res.string.anilist_row_episodes_of, seen, it) } ?: stringResource(Res.string.anilist_row_episodes, seen)
+    }
     val scoreText = score?.let { stringResource(Res.string.anilist_row_score, it) }
     MediaListRow(
         title = title,
         posterUrl = coverUrl,
-        supportingText = listOfNotNull(watched, scoreText).joinToString(" · "),
+        supportingText = listOfNotNull(watched, scoreText).joinToString(" · ").ifEmpty { null },
         onClick = onClick,
+        trailing = trailing,
     )
 }

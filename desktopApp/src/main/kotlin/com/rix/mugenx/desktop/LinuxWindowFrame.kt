@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rix.mugenx.core.ui.device.WindowFullscreen
+import java.awt.Dimension
 import java.awt.Frame
 import java.awt.GraphicsDevice
 import java.awt.Rectangle
@@ -13,12 +14,16 @@ import javax.swing.Timer
 import kotlin.math.abs
 
 /**
- * Full screen of the main window on Linux, where it runs on X11 or XWayland.
+ * Full screen of the main window on Linux: X11, XWayland or Wayland (see LinuxToolkit).
  *
  * It is the window manager's own (_NET_WM_STATE_FULLSCREEN, which AWT asks for on
  * GraphicsDevice.setFullScreenWindow): it covers the panels of the monitor the window is on, tiled
  * or floating, and leaving it gives back the bounds from before. The state follows the window, so
  * it is also right when the window manager enters or leaves full screen by itself.
+ * KWin removes the title bar in full screen while AWT keeps counting it: the window then looks larger
+ * than the screen, and it is its content that covers it.
+ * On Wayland the title bar has to be asked again after it ([WaylandDecoration]), and shows with the
+ * next frame that the window draws.
  * Moving, maximizing and minimizing belong to the system's frame.
  */
 internal class LinuxWindowFrame : WindowFullscreen {
@@ -31,6 +36,12 @@ internal class LinuxWindowFrame : WindowFullscreen {
     private var fullscreenApplied = false
 
     private var fullscreenAskedAt = 0L
+
+    private var floatingSize: Dimension? = null
+
+    private val decorationTimer = Timer(DECORATION_DELAY_MS) { restoreDecoration() }
+
+    private val redrawTimer = Timer(DECORATION_DELAY_MS) { redraw() }.apply { isRepeats = false }
 
     private val settleTimer = Timer(SETTLE_DELAY_MS) { checkBounds() }.apply { isRepeats = false }
 
@@ -48,6 +59,8 @@ internal class LinuxWindowFrame : WindowFullscreen {
 
     fun detach() {
         settleTimer.stop()
+        decorationTimer.stop()
+        redrawTimer.stop()
         window?.removeComponentListener(boundsListener)
         window = null
     }
@@ -57,6 +70,9 @@ internal class LinuxWindowFrame : WindowFullscreen {
         if (fullscreen == fullscreenState) return
         if (fullscreen) {
             val device = window.graphicsConfiguration.device
+            decorationTimer.stop()
+            redrawTimer.stop()
+            floatingSize = if (window.isMaximized) null else window.size
             fullscreenDevice = device
             fullscreenApplied = false
             fullscreenAskedAt = System.currentTimeMillis()
@@ -74,12 +90,26 @@ internal class LinuxWindowFrame : WindowFullscreen {
         fullscreenDevice = null
         if (device.fullScreenWindow !== window) device.fullScreenWindow = window
         device.fullScreenWindow = null
+        if (LinuxToolkit.isWayland) decorationTimer.restart()
+    }
+
+    private fun restoreDecoration() {
+        val window = window ?: return
+        if (!WaylandDecoration.restore(window)) return
+        decorationTimer.stop()
+        redrawTimer.restart()
+    }
+
+    private fun redraw() {
+        val window = window ?: return
+        floatingSize?.let { window.size = it }
+        window.repaint()
     }
 
     private fun checkBounds() {
         val window = window ?: return
         val screen = (fullscreenDevice ?: window.graphicsConfiguration.device).defaultConfiguration.bounds
-        val coversScreen = window.bounds.near(screen)
+        val coversScreen = window.bounds.near(screen) || window.contentBounds().near(screen)
         if (fullscreenState) {
             when {
                 coversScreen -> fullscreenApplied = true
@@ -95,8 +125,7 @@ internal class LinuxWindowFrame : WindowFullscreen {
             }
             return
         }
-        val maximized = window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH
-        if (coversScreen && !maximized) {
+        if (coversScreen && !window.isMaximized) {
             fullscreenDevice = null
             fullscreenApplied = true
             fullscreenState = true
@@ -107,6 +136,13 @@ internal class LinuxWindowFrame : WindowFullscreen {
         val device = fullscreenDevice
         fullscreenDevice = null
         if (device?.fullScreenWindow === window) device.fullScreenWindow = null
+        if (LinuxToolkit.isWayland) decorationTimer.restart()
+    }
+
+    private val Frame.isMaximized: Boolean get() = extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH
+
+    private fun Frame.contentBounds(): Rectangle = insets.let {
+        Rectangle(x + it.left, y + it.top, width - it.left - it.right, height - it.top - it.bottom)
     }
 
     private fun Rectangle.near(other: Rectangle): Boolean =
@@ -115,6 +151,7 @@ internal class LinuxWindowFrame : WindowFullscreen {
 
     private companion object {
         const val SETTLE_DELAY_MS = 500
+        const val DECORATION_DELAY_MS = 150
         const val TOLERANCE = 8
         const val FULLSCREEN_TIMEOUT_MS = 2_000L
     }
